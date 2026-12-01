@@ -742,3 +742,30 @@ Solo se agregan entradas al final. Formato: `## [AAAA-MM-DD] tipo | título`.
 - Brecha cerrada: la lista de registros muestra la categoría como etiqueta (`ca-categoria`) para distinguir visitas de otros accesos (`ControlAccesosPage.tsx`, `controlAccesos.css`).
 - Brecha abierta (sin tocar): `categoria_acceso.exige_anfitrion` se guarda pero el anfitrión es siempre obligatorio (columna `id_membresia_responsable` NOT NULL, validado en frontend y backend). Hacerlo opcional por categoría cambia el modelo y es política; queda como pendiente a decidir.
 - Verificado: backend 107/107, vitest control-accesos + dashboard 10/10, `tsc` limpio. Páginas: [[Control de accesos]] sin cambios de fondo; sin commit.
+
+## [2026-11-25] consulta | Plan: correo de acceso aprobado con QR y carnet digital
+- Se revisó el repo antes de implementar: `token_qr`, `outbox`, `invitacion_envio` y `plantilla_notificacion` existen sin uso; Mailpit ya está en `docker-compose.yml`; `ReglasAcceso.Vigencia` se reutiliza para ACTIVO/INACTIVO; no hay MailKit, QR, motor de plantillas ni marca por organización.
+- Se archivó el plan por pasos, la lista de archivos y los supuestos en [[Plan - Correo de acceso con QR y carnet digital]]; sin cambios de código ni migraciones.
+- Pendientes nuevos (Propuesta, aún no en [[Decisiones pendientes]]): D-58 nombres español/inglés, D-59 persona sin correo, D-60 notificar cambios o revocación, D-61 motivo «Agotado» y fuera de horario, D-62 datos del carnet público (Ley 1581).
+- Páginas tocadas: `consultas/Plan - Correo de acceso con QR y carnet digital.md`, `index.md`, `log.md`.
+
+## [2026-11-25] implementacion | Correo de acceso aprobado con QR y carnet digital
+- Plan aprobado e implementado en la rama `feat/correo-acceso-qr-carnet`: token QR firmado por organización con hash revocable, outbox con backoff y proceso de fondo, correo Scriban con QR inline (MailKit), carnet público ACTIVO/INACTIVO, validación operativa con cámara o lector, auditoría de escaneos, marca por organización con vista previa y «Reenviar correo de acceso».
+- Resultado: backend 136/136 (29 nuevas), frontend 67/67 con `--maxWorkers=4` (18 nuevas); verificado el carnet en navegador a 375 px. La migración `CorreoQrCarnet` se generó pero **no se aplicó a `conecsia`**. Límites: logo centrado en el QR sin implementar; SMTP real, clientes de correo y cámara de móvil sin probar.
+- Páginas tocadas: [[ADR-031 Correo de acceso con QR firmado y outbox]], [[Correo de acceso con QR y carnet digital]], [[Decisiones pendientes]] (D-58..D-62), [[Registro de ADR]], [[QR]], [[Estado de implementación]], [[Plan - Correo de acceso con QR y carnet digital]], `index.md`.
+- Pendientes: decidir D-58..D-62, aplicar la migración con respaldo, probar con un SMTP real, actualizar el tablero (HU-030/031/042/043) al aprobarse el alcance.
+
+## [2026-12-01] consulta | Pasos pendientes para cerrar el correo de acceso con QR
+- El usuario preguntó qué falta para terminar la implementación; se respondió sin tocar código ni páginas de la wiki (solo esta entrada).
+- Pasos indicados: ensayo de punta a punta en Docker con Mailpit; aplicar `CorreoQrCarnet` a `conecsia` solo con respaldo, `--connection` explícito y autorización del usuario; configurar `QR_CLAVE_MAESTRA`, SMTP real y `Sesion__UrlFrontend`; probar clientes de correo y cámara de móvil (HTTPS); commit y PR.
+- Brecha reconocida: CORS sigue permitiendo cualquier origen (previo) y el pedido pedía restringirlo; queda pendiente. Siguen abiertos D-58..D-62 y la actualización del tablero (HU-030/031/042/043). Ver [[Correo de acceso con QR y carnet digital]].
+
+## [2026-12-01] implementacion | Ajustes tras la prueba: correo no recibido, tipos de dispositivo y aprobación general
+- Diagnóstico del correo: la API de Docker corría una imagen anterior y su base no tenía las tablas nuevas; respaldo y reconstrucción del stack. Documentado en [[Correo de acceso con QR y carnet digital]].
+- Tipos de dispositivo: el control para crearlos pasa a estar junto al selector (`DispositivosPersona.tsx`). Aprobación general: nueva decisión D-63 (`AccesosController.DecidirAsync`, `DetalleAcceso.tsx`); rechazar sigue siendo por objeto.
+- Páginas tocadas: [[Decisiones pendientes]] (D-63), [[Control de accesos]], [[Correo de acceso con QR y carnet digital]], [[Estado de implementación]].
+- Pendiente: decidir D-63 (¿anfitrión puede aprobar objetos?); confirmar con el usuario que el correo llega tras reenviar el acceso de Alejandro Prueba.
+
+## [2026-12-01] implementacion | Docker reconstruido con la migración del correo de acceso
+- `docker compose up -d --build` terminó bien: la base de Docker tiene `CorreoQrCarnet` (tablas `notificacion_acceso`, `validacion_acceso` y `marca_organizacion`), el proceso del outbox está consultando y `GET /api/publico/carnet/x` responde 200. Respaldo previo: `respaldo-antes-correo-qr.dump` en la carpeta temporal de la sesión (no versionado).
+- Pendiente del usuario: pulsar «Reenviar correo de acceso» en el acceso de Alejandro Prueba y confirmar en Mailpit (http://localhost:8025) que llega; los cambios de pantalla (tipos de dispositivo y aprobación general) no se verificaron en navegador.

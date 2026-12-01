@@ -11,5 +11,6 @@ public sealed class TokenQrConfiguration : EntityConfigurationBase<TokenQr>, IEn
         ConfigureDefaults(builder);
         builder.HasKey(x => x.IdToken);
         builder.HasIndex(x => x.HashSha256).IsUnique();
+        builder.HasIndex(x => new { x.IdOrganizacion, x.IdAutorizacion, x.Estado });
     }
 }

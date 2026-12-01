@@ -4,6 +4,7 @@ import { Selector } from '../../shared/ui/Selector'
 import { Campo, Dialogo, EstadoConsulta } from '../administracion/componentes'
 import { mensajeError } from '../administracion/utilidades'
 import { useAcciones } from '../modulos/apiModulos'
+import { consultarNotificacionesAcceso, reenviarCorreoAcceso } from '../carnet/apiCarnet'
 import {
   consultarAcceso, consultarBitacora, decidirAcceso, decidirObjeto, nuevaClave, registrarEntrada, registrarMovimientoObjeto, textoModalidad,
   type AccionObjeto, type AccionRegistro, type EstadoAcceso, type ObjetoAcceso, type OpcionesAcceso, type RegistroAcceso, type VigenciaAcceso,
@@ -41,7 +42,10 @@ const TEXTO_EVENTO: Record<string, string> = {
 export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; opciones: OpcionesAcceso | undefined; onClose: () => void; onAviso: (m: string) => void }) {
   const control = useAcciones('control_accesos')
   const autorizaciones = useAcciones('autorizaciones')
+  const vehiculosMod = useAcciones('vehiculos')
+  const dispositivosMod = useAcciones('dispositivos')
   const queryClient = useQueryClient()
+  const [conObjetos, setConObjetos] = useState(true)
   const detalle = useQuery({ queryKey: ['accesos', 'detalle', id], queryFn: () => consultarAcceso(id) })
   const [accion, setAccion] = useState<AccionRegistro | null>(null)
   const [motivo, setMotivo] = useState('')
@@ -53,12 +57,28 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
     void queryClient.invalidateQueries({ queryKey: ['accesos'], predicate: (q) => !(q.queryKey[1] === 'detalle' && q.queryKey[2] === id && resultado) })
   }
   const decidir = useMutation({
-    mutationFn: (a: AccionRegistro) => decidirAcceso(id, a, motivo.trim() || null),
-    onSuccess: (resultado, a) => { refrescar(resultado); setAccion(null); setMotivo(''); onAviso(ACCIONES[a].exitoso) },
+    mutationFn: (a: AccionRegistro) => decidirAcceso(id, a, motivo.trim() || null, a === 'aprobar' && ofreceObjetos(detalle.data) && conObjetos),
+    onSuccess: (resultado, a) => {
+      const general = a === 'aprobar' && ofreceObjetos(detalle.data) && conObjetos
+      const aprobados = general ? (detalle.data?.objetos ?? []).filter((o) => o.estado === 'Pendiente' && resultado.objetos.find((r) => r.idAutorizacionObjeto === o.idAutorizacionObjeto)?.estado === 'Aprobada').length : 0
+      const quedan = resultado.objetos.filter((o) => o.estado === 'Pendiente').length
+      refrescar(resultado); setAccion(null); setMotivo('')
+      onAviso(general
+        ? `Acceso aprobado junto con ${aprobados} vehículo${aprobados === 1 ? '' : 's'} o dispositivo${aprobados === 1 ? '' : 's'}.${quedan ? ` ${quedan} quedó${quedan === 1 ? '' : 'on'} pendiente${quedan === 1 ? '' : 's'}: decídelo${quedan === 1 ? '' : 's'} uno por uno.` : ''}`
+        : ACCIONES[a].exitoso)
+    },
     // Un 409 (otro usuario cambió el registro) deja el detalle desactualizado: se recarga.
     onError: () => refrescar(),
   })
   const a = detalle.data
+
+  /** Vehículos y dispositivos pendientes que este usuario puede aprobar con el registro (aprobación general). */
+  function ofreceObjetos(r: RegistroAcceso | undefined) {
+    const pendientes = r?.objetos.filter((o) => o.estado === 'Pendiente') ?? []
+    const acceso = (o: ObjetoAcceso) => { const m = o.tipoObjeto === 'Vehiculo' ? vehiculosMod : dispositivosMod; return m.consultar || m.anadir || m.editar }
+    return autorizaciones.editar && pendientes.length > 0 && pendientes.every(acceso)
+  }
+  const pendientesObjetos = (a?.objetos ?? []).filter((o) => o.estado === 'Pendiente')
 
   function confirmar() {
     if (!accion) return
@@ -126,6 +146,14 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
           {accion && (
             <div className="pe-subformulario" role="group" aria-label={ACCIONES[accion].titulo}>
               <strong>{ACCIONES[accion].titulo}</strong>
+              {accion === 'aprobar' && ofreceObjetos(a) && (
+                <fieldset className="au-aprobacion-general">
+                  <legend>Este acceso incluye {pendientesObjetos.length} vehículo{pendientesObjetos.length === 1 ? '' : 's'} o dispositivo{pendientesObjetos.length === 1 ? '' : 's'} pendiente{pendientesObjetos.length === 1 ? '' : 's'}. ¿Los apruebas también?</legend>
+                  <label><input type="radio" name="aprobacion-general" checked={conObjetos} onChange={() => setConObjetos(true)} /> Sí, aprobar todo en una sola decisión <small>({pendientesObjetos.map((o) => o.objeto ?? o.tipoObjeto).join(', ')})</small></label>
+                  <label><input type="radio" name="aprobacion-general" checked={!conObjetos} onChange={() => setConObjetos(false)} /> No, aprobar solo a la persona y decidir cada vehículo o dispositivo después</label>
+                  <small>Rechazar un vehículo o dispositivo se hace siempre uno por uno, desde su fila.</small>
+                </fieldset>
+              )}
               <Campo etiqueta={ACCIONES[accion].motivo ?? 'Observación (opcional)'} error={errorMotivo ?? undefined}>
                 <textarea value={motivo} maxLength={500} autoFocus aria-invalid={Boolean(errorMotivo)} onChange={(e) => setMotivo(e.target.value)} />
               </Campo>
@@ -137,6 +165,7 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
             </div>
           )}
           {a.estado === 'Aprobada' && !a.dentro && control.anadir && <EntradaAcceso acceso={a} opciones={opciones} onRegistrada={(m) => { refrescar(); onAviso(m) }} />}
+          {a.estado === 'Aprobada' && control.consultar && <CorreoAcceso id={a.idAutorizacion} puedeReenviar={control.editar} onAviso={onAviso} />}
           <ObjetosAcceso acceso={a} opciones={opciones} puedeDecidir={autorizaciones.editar} onCambio={(r, m) => { refrescar(r); onAviso(m) }} />
           <section className="dt-bloque" aria-label="Historial de estados">
             <h3>Historial de estados</h3>
@@ -182,6 +211,54 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
         </>
       )}
     </Dialogo>
+  )
+}
+
+const TEXTO_ENVIO: Record<string, string> = { Pendiente: 'En cola', Enviado: 'Enviado', Fallido: 'Fallido' }
+const TEXTO_TIPO_ENVIO: Record<string, string> = { Aprobado: 'Aprobación', Reenvio: 'Reenvío', Modificado: 'Cambio', Revocado: 'Aviso de revocación' }
+
+/** Correo con el QR de acceso: estado de los envíos y «Reenviar correo de acceso» (emite un QR nuevo y revoca el anterior; queda auditado). */
+function CorreoAcceso({ id, puedeReenviar, onAviso }: { id: number; puedeReenviar: boolean; onAviso: (m: string) => void }) {
+  const queryClient = useQueryClient()
+  const [confirmar, setConfirmar] = useState(false)
+  const envios = useQuery({ queryKey: ['accesos', 'notificaciones', id], queryFn: () => consultarNotificacionesAcceso(id), refetchInterval: (q) => (Array.isArray(q.state.data) && q.state.data.some((n) => n.estado === 'Pendiente') ? 3000 : false) })
+  const lista = Array.isArray(envios.data) ? envios.data : []
+  const reenviar = useMutation({
+    mutationFn: () => reenviarCorreoAcceso(id),
+    onSuccess: (n) => {
+      setConfirmar(false)
+      void queryClient.invalidateQueries({ queryKey: ['accesos', 'notificaciones', id] })
+      onAviso(n.estado === 'Fallido' ? `No se pudo encolar el correo: ${n.ultimoError ?? 'revisa el correo de la persona.'}` : 'Correo en cola. El QR anterior ya no es válido.')
+    },
+  })
+  return (
+    <section className="dt-bloque" aria-label="Correo de acceso">
+      <h3>Correo de acceso</h3>
+      {envios.isLoading && <p className="dt-nota">Cargando envíos…</p>}
+      {envios.data !== undefined && lista.length === 0 && <p className="dt-nota">Aún no se ha enviado el correo con el código QR.</p>}
+      {lista.length > 0 && (
+        <ol className="dt-linea" aria-label="Envíos de correo">
+          {lista.map((n) => (
+            <li key={n.idNotificacionAcceso} data-tono={n.estado === 'Fallido' ? 'rechazo' : undefined}>
+              <strong>{TEXTO_TIPO_ENVIO[n.tipo] ?? n.tipo} · {TEXTO_ENVIO[n.estado] ?? n.estado}{n.destino ? ` · ${n.destino}` : ''}</strong>
+              <small>{instante(n.enviadoEn ?? n.creadoEn)} · {n.intentos} intento{n.intentos === 1 ? '' : 's'}</small>
+              {n.ultimoError && <p className="dt-nota" data-tono="rechazo">{n.ultimoError}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {puedeReenviar && !confirmar && <button type="button" className="ad-boton-sec" onClick={() => { reenviar.reset(); setConfirmar(true) }}>Reenviar correo de acceso</button>}
+      {confirmar && (
+        <div className="pe-subformulario" role="group" aria-label="Reenviar correo de acceso">
+          <p className="dt-nota">Se emitirá un código QR nuevo y el anterior dejará de funcionar de inmediato.</p>
+          {reenviar.error && <p className="ad-mensaje" role="alert">{mensajeError(reenviar.error)}</p>}
+          <div className="pe-subacciones">
+            <button type="button" className="ad-boton-sec" onClick={() => setConfirmar(false)}>Volver</button>
+            <button type="button" className="ad-boton" onClick={() => reenviar.mutate()} disabled={reenviar.isPending}>{reenviar.isPending ? 'Enviando…' : 'Confirmar reenvío'}</button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

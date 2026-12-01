@@ -28,7 +28,9 @@ namespace ApiConecsia.Controllers;
 public sealed partial class AccesosController(
     ConecsiaDbContext db,
     IOrganizationContext organizationContext,
-    IModuloAccesoService accesos) : AdministracionControllerBase(db, organizationContext, accesos)
+    IModuloAccesoService accesos,
+    NotificadorAcceso notificador,
+    CarnetService carnets) : AdministracionControllerBase(db, organizationContext, accesos)
 {
     private const string Entidad = "Autorizacion";
     private const string EntidadObjeto = "AutorizacionObjeto";
@@ -213,6 +215,8 @@ public sealed partial class AccesosController(
         Auditar(OrganizacionActiva, "Crear", Entidad, registro.IdAutorizacion.ToString(), null,
             new { Resumen = Resumen(registro), Categoria = categoria.Codigo, Franjas = condiciones.Franjas, Objetos = objetos.Count });
         if (automatico) Auditar(OrganizacionActiva, "AprobarPorPolitica", Entidad, registro.IdAutorizacion.ToString(), null, new { categoria.Codigo, categoria.FlujoAprobacion });
+        // Aprobación automática: el correo con el QR se encola en la misma transacción (outbox) y lo envía el proceso de fondo.
+        if (automatico) await notificador.EncolarAsync(registro, NotificadorAcceso.Aprobado, idUsuario, ct);
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return Created($"/api/accesos/{registro.IdAutorizacion}", (await ProyectarAsync([registro.IdAutorizacion], detalle: true, ct)).Single());
@@ -223,7 +227,7 @@ public sealed partial class AccesosController(
     /// <summary>Aprueba un registro pendiente (motivo opcional).</summary>
     [HttpPost("{id:int}/aprobar")]
     [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Consultar)]
-    public Task<ActionResult<RegistroAccesoDto>> Aprobar(int id, [FromBody] DecisionAccesoEntrada request, CancellationToken ct) => DecidirAsync(id, "Aprobar", request.Motivo, ct);
+    public Task<ActionResult<RegistroAccesoDto>> Aprobar(int id, [FromBody] DecisionAccesoEntrada request, CancellationToken ct) => DecidirAsync(id, "Aprobar", request.Motivo, ct, request.AprobarObjetos);
 
     /// <summary>Rechaza un registro pendiente (motivo obligatorio).</summary>
     [HttpPost("{id:int}/rechazar")]
@@ -240,11 +244,12 @@ public sealed partial class AccesosController(
     [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Editar)]
     public Task<ActionResult<RegistroAccesoDto>> Cancelar(int id, [FromBody] DecisionAccesoEntrada request, CancellationToken ct) => DecidirAsync(id, "Cancelar", request.Motivo, ct);
 
-    private async Task<ActionResult<RegistroAccesoDto>> DecidirAsync(int id, string accion, string? motivoEntrada, CancellationToken ct)
+    private async Task<ActionResult<RegistroAccesoDto>> DecidirAsync(int id, string accion, string? motivoEntrada, CancellationToken ct, bool aprobarObjetos = false)
     {
         var motivo = Limpiar(motivoEntrada);
         if (MotivoObligatorio(accion) && motivo is null)
             return Invalido(accion switch { "Rechazar" => "Indique el motivo del rechazo.", "Revocar" => "Indique el motivo de la revocación.", _ => "Indique el motivo de la cancelación." });
+        await using var transaccion = await Db.Database.BeginTransactionAsync(ct);
         var registro = await Db.Autorizaciones.SingleOrDefaultAsync(x => x.IdAutorizacion == id, ct);
         if (registro is null || !EnAlcance(await SedesAlcanceAsync(ct), registro.IdSede)) return NoEncontrado("El registro de acceso no existe o no está en tu alcance.");
         if (accion is "Aprobar" or "Rechazar" && await PuedeDecidirAsync(registro, ct) is { } prohibido) return Prohibido(prohibido);
@@ -256,6 +261,26 @@ public sealed partial class AccesosController(
             if (!await Db.Personas.AnyAsync(x => x.IdPersona == registro.IdPersona && x.Activo, ct)) return Conflicto("No se puede aprobar: la persona está inactiva.");
         }
 
+        // Aprobación general: además de la persona se aprueban los vehículos y dispositivos pendientes. Exige el mismo permiso que
+        // aprobarlos uno por uno (Autorizaciones·Editar y acceso al módulo de cada objeto). Los que ya no son válidos quedan pendientes.
+        var objetosPorAprobar = new List<AutorizacionObjeto>();
+        if (accion == "Aprobar" && aprobarObjetos)
+        {
+            var pendientes = await Db.AutorizacionesObjeto.Where(x => x.IdAutorizacion == id && x.Estado == Pendiente).ToListAsync(ct);
+            if (pendientes.Count > 0)
+            {
+                var propios = await AccesosPropiosAsync(ct);
+                if (!(propios.TryGetValue(CodigosModulo.Autorizaciones, out var autorizaciones) && autorizaciones.Editar))
+                    return Prohibido("Aprobar también los vehículos y dispositivos requiere permiso para aprobar autorizaciones.");
+                foreach (var o in pendientes)
+                {
+                    var modulo = o.TipoObjeto == "Vehiculo" ? CodigosModulo.Vehiculos : CodigosModulo.Dispositivos;
+                    if (!(propios.TryGetValue(modulo, out var acciones) && acciones.Alguna)) return Prohibido($"Tu perfil no tiene acceso al módulo de {(o.TipoObjeto == "Vehiculo" ? "vehículos" : "dispositivos")}.");
+                    if (await ValidarObjetoAsync(o.TipoObjeto, o.IdPersona, o.IdVehiculo ?? o.IdDispositivo!.Value, ct) is null) objetosPorAprobar.Add(o);
+                }
+            }
+        }
+
         var anterior = Resumen(registro);
         var estadoAnterior = registro.Estado;
         registro.Estado = EstadoDestino(accion);
@@ -265,6 +290,16 @@ public sealed partial class AccesosController(
         registro.Version++;
         RegistrarTransicion(registro, estadoAnterior, motivo);
         Auditar(OrganizacionActiva, accion, Entidad, id.ToString(), anterior, Resumen(registro));
+        foreach (var objeto in objetosPorAprobar)
+        {
+            var anteriorObjeto = ResumenObjeto(objeto);
+            objeto.Estado = Aprobada;
+            objeto.MotivoDecision = "Aprobado junto con el registro de acceso.";
+            objeto.IdUsuarioDecide = registro.IdUsuarioDecide;
+            objeto.DecididoEn = registro.DecididoEn;
+            RegistrarTransicionObjeto(objeto, Pendiente, objeto.MotivoDecision);
+            Auditar(OrganizacionActiva, "Aprobar", EntidadObjeto, objeto.IdAutorizacionObjeto.ToString(), anteriorObjeto, ResumenObjeto(objeto));
+        }
         try
         {
             // version es token de concurrencia: dos decisiones simultáneas dejan una sola transición.
@@ -275,6 +310,11 @@ public sealed partial class AccesosController(
             Db.ChangeTracker.Clear();
             return Conflicto("Otro usuario cambió este registro al mismo tiempo. Consulta su estado actual.");
         }
+        // Correo con QR (aprobar) o baja inmediata del QR y aviso (revocar/cancelar): misma transacción que la decisión.
+        if (accion == "Aprobar") await notificador.EncolarAsync(registro, NotificadorAcceso.Aprobado, registro.IdUsuarioDecide, ct);
+        else if (accion is "Revocar" or "Cancelar") await notificador.ProcesarBajaAsync(registro, accion, registro.IdUsuarioDecide, ct);
+        await Db.SaveChangesAsync(ct);
+        await transaccion.CommitAsync(ct);
         return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());
     }
 
@@ -314,6 +354,9 @@ public sealed partial class AccesosController(
         registro.UsaHorarioBase = request.UsaHorarioBase;
         registro.Version++;
         Auditar(OrganizacionActiva, "CambiarHorario", Entidad, id.ToString(), anterior, new { registro.UsaHorarioBase, Franjas = nuevas, Motivo = Limpiar(request.Motivo) });
+        await Db.SaveChangesAsync(ct);
+        // Un acceso aprobado que cambia de horario recibe un QR nuevo (el anterior queda revocado) según la configuración de la organización.
+        await notificador.ProcesarCambioAsync(registro, User.IdUsuario(), ct);
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());

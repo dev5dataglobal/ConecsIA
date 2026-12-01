@@ -121,6 +121,8 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
 builder.Services.Configure<JWT>(jwtSection);
 builder.Services.Configure<SesionOptions>(builder.Configuration.GetSection("Sesion"));
 builder.Services.Configure<ConecsIA.Infrastructure.Services.CorreoOptions>(builder.Configuration.GetSection("Correo"));
+builder.Services.Configure<ApiConecsia.Services.QrOptions>(builder.Configuration.GetSection("Qr"));
+builder.Services.Configure<ApiConecsia.Services.OutboxOptions>(builder.Configuration.GetSection("Outbox"));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -184,6 +186,9 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+// Falla al arrancar (no en el primer QR) si la clave maestra de los tokens falta fuera de desarrollo.
+_ = app.Services.GetRequiredService<ApiConecsia.Services.TokenQrFirmado>();
 
 app.UseMiddleware<ExceptionMiddleware>();
 

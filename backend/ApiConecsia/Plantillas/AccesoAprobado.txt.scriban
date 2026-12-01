@@ -1,0 +1,22 @@
+{{ titulo }}
+
+Hola {{ nombre }}, {{ bienvenida }}
+
+Persona: {{ nombre }}{{ if tipo_persona }} ({{ tipo_persona }}){{ end }}
+Documento: {{ documento }}
+Organización y sede: {{ organizacion }} - {{ sede }}
+{{ etiqueta_destino }}: {{ destino }}
+{{ if autorizador }}Autorizado por: {{ autorizador }}
+{{ end }}Vigencia ({{ modalidad }}): desde {{ desde }}{{ if hora_inicio }} {{ hora_inicio }}{{ end }} hasta {{ hasta }}{{ if hora_fin }} {{ hora_fin }}{{ end }}
+{{ if franjas.size > 0 }}Días y horarios:
+{{ for f in franjas }}  - {{ f }}
+{{ end }}{{ end }}Zona horaria: {{ zona_horaria }}
+
+Ver mi carnet de acceso (muestra el código QR):
+{{ enlace }}
+
+{{ instrucciones }}
+
+{{ pie }}
+{{ if contacto }}{{ contacto }}
+{{ end }}

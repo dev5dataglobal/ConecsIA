@@ -135,6 +135,70 @@ describe('Control de accesos unificado', () => {
     expect(screen.getAllByText('Aprobado').length).toBeGreaterThan(0)
   }, 20_000)
 
+  describe('aprobación general de vehículos y dispositivos', () => {
+    const PENDIENTE = { ...REGISTRO, estado: 'Pendiente', vigencia: 'NoAplica', decididoPor: null, decididoEn: null }
+    const APROBADO = { ...REGISTRO, objetos: [{ ...REGISTRO.objetos[0], estado: 'Aprobada' }] }
+
+    function simular(modulos: ReturnType<typeof modulosPermitidos>, enviados: unknown[]) {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada, init) => {
+        const url = String(entrada)
+        if (url.includes(MIS_MODULOS)) return respuestaJson(modulos)
+        if (url.includes('/api/accesos/opciones')) return respuestaJson(OPCIONES)
+        if (url.endsWith('/api/accesos/40/aprobar')) { enviados.push(JSON.parse(String(init?.body))); return respuestaJson(APROBADO) }
+        if (url.includes('/api/accesos/40')) return respuestaJson(PENDIENTE)
+        return respuestaJson({ registros: [PENDIENTE], total: 1, pagina: 1, tamano: 20 })
+      })
+    }
+
+    async function abrirAprobar() {
+      const user = userEvent.setup()
+      renderApp('/control-accesos')
+      const fila = (await screen.findByText('Ana Gómez')).closest('tr')!
+      await user.click(within(fila).getByRole('button', { name: 'Ver acceso de Ana Gómez' }))
+      // El mismo texto existe en la fila de cada objeto; la decisión sobre el registro está en el pie del diálogo.
+      await screen.findByRole('dialog')
+      await user.click(screen.getAllByRole('button', { name: 'Aprobar' }).find((b) => b.closest('footer'))!)
+      return user
+    }
+
+    it('pregunta si se aprueban también los vehículos pendientes y, por defecto, aprueba todo en una decisión', async () => {
+      const enviados: unknown[] = []
+      simular(modulosPermitidos('control_accesos', 'autorizaciones', 'vehiculos'), enviados)
+      const user = await abrirAprobar()
+
+      expect(await screen.findByText(/incluye 1 vehículo o dispositivo pendiente/)).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: /Sí, aprobar todo/ })).toBeChecked()
+      expect(screen.getByText(/Rechazar un vehículo o dispositivo se hace siempre uno por uno/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Confirmar: aprobar/ }))
+
+      expect(await screen.findByText('Acceso aprobado junto con 1 vehículo o dispositivo.')).toBeInTheDocument()
+      expect(enviados).toEqual([{ motivo: null, aprobarObjetos: true }])
+    }, 20_000)
+
+    it('permite aprobar solo a la persona y decidir cada vehículo después', async () => {
+      const enviados: unknown[] = []
+      simular(modulosPermitidos('control_accesos', 'autorizaciones', 'vehiculos'), enviados)
+      const user = await abrirAprobar()
+
+      await user.click(await screen.findByRole('radio', { name: /No, aprobar solo a la persona/ }))
+      await user.click(screen.getByRole('button', { name: /Confirmar: aprobar/ }))
+
+      await vi.waitFor(() => expect(enviados).toHaveLength(1))
+      expect(enviados[0]).toEqual({ motivo: null, aprobarObjetos: false })
+    }, 20_000)
+
+    it('sin acceso al módulo de vehículos no hace la pregunta y aprueba solo a la persona', async () => {
+      const enviados: unknown[] = []
+      simular(modulosPermitidos('control_accesos', 'autorizaciones'), enviados)
+      const user = await abrirAprobar()
+
+      expect(screen.queryByText(/vehículo o dispositivo pendiente/)).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Confirmar: aprobar/ }))
+      await vi.waitFor(() => expect(enviados).toHaveLength(1))
+      expect(enviados[0]).toEqual({ motivo: null, aprobarObjetos: false })
+    }, 20_000)
+  })
+
   it('una entrada denegada muestra los motivos del servidor', async () => {
     const user = userEvent.setup()
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {

@@ -10,5 +10,8 @@ public sealed class OutboxConfiguration : EntityConfigurationBase<Outbox>, IEnti
     {
         ConfigureDefaults(builder);
         builder.HasKey(x => x.IdMensaje);
+        builder.Property(x => x.Carga).HasMaxLength(20000);
+        builder.HasIndex(x => new { x.Estado, x.DisponibleEn });
+        builder.HasIndex(x => x.IdOrganizacion);
     }
 }

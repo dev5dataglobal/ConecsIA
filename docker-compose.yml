@@ -51,10 +51,19 @@ services:
       JWT__Audience: ${JWT_AUDIENCE:-ConecsIA.Client}
       JWT__DurationInMinutes: ${JWT_DURATION_MINUTES:-60}
       Sesion__UrlFrontend: http://localhost:${WEB_HOST_PORT:-8080}
-      Correo__Host: mailpit
-      Correo__Puerto: "1025"
-      Correo__UsarSsl: "false"
-      Correo__Remitente: no-responder@conecsia.local
+      # Correo: por defecto Mailpit (local). Para un SMTP real defina CORREO_* en .env (usuario y contraseña van como secretos, nunca en el código).
+      Correo__Host: ${CORREO_HOST:-mailpit}
+      Correo__Puerto: ${CORREO_PUERTO:-1025}
+      Correo__UsarSsl: ${CORREO_USAR_SSL:-false}
+      Correo__Usuario: ${CORREO_USUARIO:-}
+      Correo__Contrasena: ${CORREO_CONTRASENA:-}
+      Correo__Remitente: ${CORREO_REMITENTE:-no-responder@conecsia.local}
+      Correo__NombreRemitente: ${CORREO_NOMBRE_REMITENTE:-ConecsIA}
+      # Clave maestra de los QR (mínimo 32 caracteres). Obligatoria fuera de Development; aquí, vacía, se deriva de JWT_KEY.
+      Qr__ClaveMaestra: ${QR_CLAVE_MAESTRA:-}
+      # Proceso de fondo del correo (outbox): reintentos con backoff exponencial.
+      Outbox__MaximoIntentos: ${OUTBOX_MAXIMO_INTENTOS:-6}
+      Outbox__BaseSegundos: ${OUTBOX_BASE_SEGUNDOS:-30}
       Almacenamiento__RutaLocal: /app/App_Data/archivos
     volumes:
       - api-archivos:/app/App_Data/archivos

@@ -56,6 +56,9 @@ public sealed class ConecsiaDbContext(
     public DbSet<AutorizacionObjeto> AutorizacionesObjeto => Set<AutorizacionObjeto>();
     public DbSet<AutorizacionObjetoTransicion> AutorizacionesObjetoTransiciones => Set<AutorizacionObjetoTransicion>();
     public DbSet<TokenQr> TokensQr => Set<TokenQr>();
+    public DbSet<NotificacionAcceso> NotificacionesAcceso => Set<NotificacionAcceso>();
+    public DbSet<ValidacionAcceso> ValidacionesAcceso => Set<ValidacionAcceso>();
+    public DbSet<MarcaOrganizacion> MarcasOrganizacion => Set<MarcaOrganizacion>();
     public DbSet<InvitacionEnvio> InvitacionesEnvio => Set<InvitacionEnvio>();
     public DbSet<Visita> Visitas => Set<Visita>();
     public DbSet<Permanencia> Permanencias => Set<Permanencia>();

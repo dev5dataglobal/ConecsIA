@@ -5,6 +5,8 @@ import { AdministracionInicio, AdministracionPage } from '../features/administra
 import { SECCIONES } from '../features/administracion/secciones'
 import { PersonasPage } from '../features/personas/PersonasPage'
 import { ControlAccesosPage } from '../features/control-accesos/ControlAccesosPage'
+import { ValidarQrPage } from '../features/control-accesos/ValidarQrPage'
+import { CarnetPublicoPage } from '../features/carnet/CarnetPublicoPage'
 import { IngresarPage } from '../features/sesion/IngresarPage'
 import { PresentacionPage } from '../features/presentacion/PresentacionPage'
 import { haySesion } from '../features/sesion/sesion'
@@ -26,6 +28,8 @@ export const rutas: RouteObject[] = [
   { index: true, element: <Inicio /> },
   // Página pública: no pasa por RutaProtegida.
   { path: 'presentacion', element: <PresentacionPage /> },
+  // Carnet digital: la ruta del QR, abierta desde el celular de la persona (sin sesión).
+  { path: 'acceso/v/:token', element: <CarnetPublicoPage /> },
   { path: 'ingresar', element: <IngresarPage /> },
   { path: 'recuperar-contrasena', element: <IngresarPage modo="recuperar" /> },
   { path: 'restablecer-contrasena', element: <IngresarPage modo="restablecer" /> },
@@ -38,6 +42,7 @@ export const rutas: RouteObject[] = [
       { path: 'visitas', element: <Navigate to="/control-accesos" replace /> },
       { path: 'autorizaciones', element: <Navigate to="/control-accesos" replace /> },
       { path: 'control-accesos', element: <RutaModulo codigo="control_accesos"><ControlAccesosPage /></RutaModulo> },
+      { path: 'control-accesos/validar', element: <RutaModulo codigo="control_accesos"><ValidarQrPage /></RutaModulo> },
       { path: 'administracion', element: <AdministracionInicio /> },
       ...SECCIONES.map((s) => ({
         path: `administracion/${s.id}`,

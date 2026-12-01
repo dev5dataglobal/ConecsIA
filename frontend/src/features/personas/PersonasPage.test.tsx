@@ -231,6 +231,57 @@ describe('Personas', () => {
       expect(cuerpo).not.toHaveProperty('idOrganizacion')
     })
 
+    it('cuando no existe ningún tipo ofrece crearlo junto al selector y lo deja seleccionado', async () => {
+      const user = userEvent.setup()
+      const tipos: { idTipoDispositivo: number; nombre: string; descripcion: string | null; activo: boolean }[] = []
+      const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada, init) => {
+        const url = String(entrada)
+        if (url.includes(MIS_MODULOS)) return respuestaJson(modulosPermitidos('personas', 'vehiculos', 'dispositivos'))
+        if (url.includes('/api/personas/catalogos')) return respuestaJson(CATALOGOS)
+        if (url.endsWith('/api/dispositivos/tipos') && init?.method === 'POST') {
+          const creado = { idTipoDispositivo: 7, nombre: JSON.parse(String(init.body)).nombre as string, descripcion: null, activo: true }
+          tipos.push(creado)
+          return respuestaJson(creado, 201)
+        }
+        if (url.endsWith('/api/dispositivos/tipos')) return respuestaJson(tipos)
+        if (url.endsWith('/api/personas/11/dispositivos')) return respuestaJson([])
+        if (url.endsWith('/api/personas/11')) return respuestaJson(DETALLE)
+        return respuestaJson([PERSONA])
+      })
+      renderApp('/personas')
+
+      await user.click(await screen.findByRole('button', { name: 'Ver detalle de Ana Gómez' }))
+      const seccion = await screen.findByRole('region', { name: 'Dispositivos de Ana Gómez' })
+      await user.click(await within(seccion).findByRole('button', { name: '+ Agregar dispositivo' }))
+      const nuevo = await within(seccion).findByRole('group', { name: 'Crear tipo de dispositivo' })
+      expect(within(nuevo).getByText('Aún no hay tipos de dispositivo: crea el primero')).toBeInTheDocument()
+
+      await user.type(within(nuevo).getByLabelText('Nombre del nuevo tipo de dispositivo'), 'Tablet{Enter}')
+      await vi.waitFor(() => expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/api/dispositivos/tipos') && i?.method === 'POST')).toBe(true))
+      const envio = fetch.mock.calls.find(([u, i]) => String(u).endsWith('/api/dispositivos/tipos') && i?.method === 'POST')!
+      expect(JSON.parse(String(envio[1]!.body))).toEqual({ nombre: 'Tablet', descripcion: null })
+      // El tipo creado queda elegido en el selector (Enter crea el tipo; no envía el dispositivo).
+      expect(await within(seccion).findByRole('button', { name: /^Tipo de dispositivo:.*Tablet/ })).toBeInTheDocument()
+      expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/api/personas/11/dispositivos') && i?.method === 'POST')).toBe(false)
+    })
+
+    it('sin Dispositivos·Añadir no hay forma de llegar a un selector vacío', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+        const url = String(entrada)
+        if (url.includes(MIS_MODULOS)) return respuestaJson([moduloConAcciones('personas', { consultar: true, editar: true }), moduloConAcciones('dispositivos', { consultar: true }, 2)])
+        if (url.includes('/api/personas/catalogos')) return respuestaJson(CATALOGOS)
+        if (url.endsWith('/api/dispositivos/tipos')) return respuestaJson([])
+        if (url.endsWith('/api/personas/11/dispositivos')) return respuestaJson([])
+        if (url.endsWith('/api/personas/11')) return respuestaJson(DETALLE)
+        return respuestaJson([PERSONA])
+      })
+      renderApp('/personas')
+      await user.click(await screen.findByRole('button', { name: 'Ver detalle de Ana Gómez' }))
+      const seccion = await screen.findByRole('region', { name: 'Dispositivos de Ana Gómez' })
+      expect(within(seccion).queryByRole('button', { name: '+ Agregar dispositivo' })).not.toBeInTheDocument()
+    })
+
     it('sin el módulo de dispositivos no muestra la sección', async () => {
       const user = userEvent.setup()
       simular(modulosPermitidos('personas'))

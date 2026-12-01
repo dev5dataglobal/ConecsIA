@@ -31,3 +31,9 @@
 @media (max-width: 40rem) {
   .au-fecha { width: 100%; justify-content: space-between; }
 }
+
+/* Aprobación general: pregunta si se aprueban también los vehículos y dispositivos pendientes. */
+.au-aprobacion-general { display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0.75rem; border: 1px solid var(--ui-borde, #d8dbe6); border-radius: var(--ui-radio-sm, 8px); }
+.au-aprobacion-general legend { padding: 0 0.35rem; font-weight: 600; font-size: 0.9rem; }
+.au-aprobacion-general label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.9rem; }
+.au-aprobacion-general small { color: #64748b; }

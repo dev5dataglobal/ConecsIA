@@ -43,6 +43,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[ADR-026 Autorización de ingreso de vehículos y dispositivos]] — Implementado 2026-10-26: ciclo propio Pendiente/Aprobada/Rechazada/Revocada, separado de la autorización de la persona, historial inmutable
 - [[ADR-029 Registro de acceso unificado]] — Implementado 2026-11-04: `autorizacion` como registro de acceso, `visita` como episodio; Visitas y Autorizaciones retirados como pantallas
 - [[ADR-030 Movimientos de vehículos y dispositivos]] — Implementado 2026-11-11: `movimiento_objeto` único, solo inserción, vinculado al episodio; la salida de la persona no cierra sus objetos
+- [[ADR-031 Correo de acceso con QR firmado y outbox]] — Implementado 2026-11-25: token HMAC por organización con hash revocable, outbox con backoff, carnet público y validación operativa; D-58..D-62
 - [[ADR-025 Sesión renovable y recuperación de contraseña]] — Implementado 2026-10-26: cookie HttpOnly de renovación («Recordarme», 8 h) y restablecimiento por correo de un solo uso
 
 ## Backlog Scrum
@@ -85,6 +86,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Zonas y puntos de acceso]] — **obsoleto 2026-10-31** (reemplazado por [[Puntos de acceso]])
 - [[Visitas]] — registro de visitas, estados, entrada/salida idempotentes, permanencias y personas dentro
 - [[Control de accesos]] — registro unificado, entradas y salidas de personas, vehículos y dispositivos (2026-11-11)
+- [[Correo de acceso con QR y carnet digital]] — correo al aprobar con QR inline, carnet público ACTIVO/INACTIVO, validación en portería y marca por organización (2026-11-25)
 - [[Página pública de presentación]] — landing pública `/presentacion` con formulario de contacto conectado a `POST /api/publico/contactos`
 
 ## Implementación
@@ -106,4 +108,5 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Opciones para decidir D-20]] — idioma de rutas y contratos; aprobada la opción A (español)
 - [[Opciones para decidir ADR-021]] — DbContext compartido y migraciones: impacto en Docker, CI, producción, rollback y pruebas
 - [[Integración en main antes de loop_core]] — qué integrar en main y decisiones previas al loop core
+- [[Plan - Correo de acceso con QR y carnet digital]] — Propuesta 2026-11-25: outbox, token QR firmado, carnet público, validación operativa y marca por organización; D-58..D-62
 

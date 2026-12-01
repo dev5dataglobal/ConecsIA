@@ -106,3 +106,8 @@
 .dt-decision[data-estado='Aprobada'] { background: var(--color-acento); color: var(--color-tinta); }
 .dt-decision[data-estado='Rechazada'], .dt-decision[data-estado='Revocada'] { background: var(--ui-rojo-tenue); color: var(--ui-rojo); }
 .dt-decision[data-estado='Pendiente'] { background: var(--color-marca-tenue); color: var(--color-marca-oscura); }
+
+/* Crear un tipo de dispositivo junto al selector (ocupa toda la fila de la rejilla). */
+.pe-nuevo-tipo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.pe-nuevo-tipo strong { flex: 1 0 100%; font-size: 0.85rem; }
+.pe-nuevo-tipo input { flex: 1 1 200px; min-width: 0; }

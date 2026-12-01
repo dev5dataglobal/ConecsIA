@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { apiBlob } from '../../shared/api/http'
 import { Icono } from '../../shared/ui/Icono'
 import { Selector } from '../../shared/ui/Selector'
@@ -103,7 +103,12 @@ function Registros({ pestanas, opciones, avisar }: { pestanas: ReactNode; opcion
   return (
     <Marco titulo="Control de accesos" migas="Operación" pestanas={pestanas}
       descripcion="Registro único de accesos de personas, con su categoría, tipo de permanencia, horario, vehículos y dispositivos. Aprobado no es vigente: cada entrada valida fecha, horario y cupo."
-      accion={acciones.anadir && <BotonNuevo texto="Nuevo acceso" onClick={() => setNueva(true)} disabled={!opciones} />}>
+      accion={acciones.anadir && (
+        <div className="ad-herramientas">
+          <Link className="ad-boton-sec" to="/control-accesos/validar">Validar QR</Link>
+          <BotonNuevo texto="Nuevo acceso" onClick={() => setNueva(true)} disabled={!opciones} />
+        </div>
+      )}>
       <div className="ad-herramientas au-filtros">
         <Buscador valor={buscar} onChange={setBuscar} etiqueta="Buscar registros" placeholder="Persona o documento" />
         <Filtro etiqueta="Filtrar por estado" valor={estado} onChange={setEstado} opciones={ESTADOS} />

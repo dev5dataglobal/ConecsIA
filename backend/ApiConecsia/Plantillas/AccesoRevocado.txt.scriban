@@ -1,0 +1,9 @@
+{{ titulo }}
+
+Hola {{ nombre }}, {{ bienvenida }}
+
+El código QR que recibiste antes ya no habilita nuevos ingresos.
+
+{{ pie }}
+{{ if contacto }}{{ contacto }}
+{{ end }}

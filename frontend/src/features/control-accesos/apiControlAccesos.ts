@@ -231,8 +231,8 @@ export const consultarAccesos = (filtros: FiltrosAcceso = {}) => apiFetch<Pagina
 export const consultarAcceso = (id: number) => apiFetch<RegistroAcceso>(`/api/accesos/${id}`)
 export const consultarOpcionesAcceso = () => apiFetch<OpcionesAcceso>('/api/accesos/opciones')
 export const crearAcceso = (data: RegistroAccesoEntrada) => apiFetch<RegistroAcceso>('/api/accesos', json('POST', data))
-export const decidirAcceso = (id: number, accion: AccionRegistro, motivo: string | null) =>
-  apiFetch<RegistroAcceso>(`/api/accesos/${id}/${accion}`, json('POST', { motivo }))
+export const decidirAcceso = (id: number, accion: AccionRegistro, motivo: string | null, aprobarObjetos = false) =>
+  apiFetch<RegistroAcceso>(`/api/accesos/${id}/${accion}`, json('POST', accion === 'aprobar' ? { motivo, aprobarObjetos } : { motivo }))
 export const decidirObjeto = (id: number, idObjeto: number, accion: AccionObjeto, motivo: string | null) =>
   apiFetch<RegistroAcceso>(`/api/accesos/${id}/objetos/${idObjeto}/${accion}`, json('POST', { motivo }))
 export const consultarBitacora = (id: number) => apiFetch<EventoBitacora[]>(`/api/accesos/${id}/bitacora`)

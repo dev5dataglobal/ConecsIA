@@ -114,6 +114,18 @@ export function DispositivosPersona({ idPersona, nombre, puedeAnadir, puedeEdita
                 opciones={[{ valor: '', texto: tipos.isLoading ? 'Cargando…' : 'Selecciona…', deshabilitada: true },
                   ...activos.map((t) => ({ valor: String(t.idTipoDispositivo), texto: t.activo ? t.nombre : `${t.nombre} (inactivo)` }))]} />
             </Campo>
+            {tipos.isSuccess && (puedeAnadir ? (
+              <div className="pe-existente pe-nuevo-tipo" role="group" aria-label="Crear tipo de dispositivo">
+                <strong>{activos.length ? '¿No está el tipo que necesitas?' : 'Aún no hay tipos de dispositivo: crea el primero'}</strong>
+                <input aria-label="Nombre del nuevo tipo de dispositivo" placeholder="Ej. Portátil, Tablet, Cámara…" value={nuevoTipo} maxLength={80}
+                  onChange={(e) => setNuevoTipo(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (nuevoTipo.trim() && !tipo.isPending) tipo.mutate() } }} />
+                <button type="button" className="ad-boton-sec" disabled={!nuevoTipo.trim() || tipo.isPending} onClick={() => tipo.mutate()}>{tipo.isPending ? 'Creando…' : '+ Crear tipo'}</button>
+                {tipo.error && <small className="ad-campo-error" role="alert">{tipo.error instanceof ApiError && tipo.error.status === 409 ? 'Ese tipo ya existe.' : mensajeError(tipo.error)}</small>}
+              </div>
+            ) : activos.length === 0 && (
+              <p className="ad-tenue pe-nuevo-tipo">No hay tipos de dispositivo y tu perfil no puede crearlos. Pídele a un administrador que añada el tipo.</p>
+            ))}
             <Campo etiqueta="Identificador" error={errores.codigoIdentificador}>
               <input value={datos.codigoIdentificador} maxLength={60} autoFocus autoComplete="off" placeholder="Serial, código de inventario…"
                 aria-invalid={Boolean(errores.codigoIdentificador)} onChange={(e) => setDatos({ ...datos, codigoIdentificador: e.target.value })} />
@@ -124,14 +136,6 @@ export function DispositivosPersona({ idPersona, nombre, puedeAnadir, puedeEdita
             <Campo etiqueta="Color (opcional)"><input value={datos.color ?? ''} maxLength={40} onChange={(e) => texto('color', e.target.value)} /></Campo>
             <Campo etiqueta="Descripción (opcional)" ancho="completo"><textarea value={datos.descripcion ?? ''} maxLength={500} onChange={(e) => texto('descripcion', e.target.value)} /></Campo>
           </div>
-          {puedeAnadir && tipos.isSuccess && (
-            <div className="pe-existente">
-              <input aria-label="Nombre del nuevo tipo de dispositivo" placeholder={activos.length ? '¿Falta un tipo? Escríbelo aquí' : 'No hay tipos: crea el primero (p. ej. Portátil)'}
-                value={nuevoTipo} maxLength={80} onChange={(e) => setNuevoTipo(e.target.value)} />
-              <button type="button" className="ad-enlace" disabled={!nuevoTipo.trim() || tipo.isPending} onClick={() => tipo.mutate()}>+ Crear tipo</button>
-              {tipo.error && <small className="ad-campo-error" role="alert">{tipo.error instanceof ApiError && tipo.error.status === 409 ? 'Ese tipo ya existe.' : mensajeError(tipo.error)}</small>}
-            </div>
-          )}
           {guardar.error && <p className="ad-mensaje" role="alert">{mensajeError(guardar.error, 'No se pudo guardar el dispositivo.')}</p>}
           <div className="pe-subacciones">
             <button type="button" className="ad-boton-sec" onClick={() => setEdicion(null)}>Cancelar</button>

@@ -198,6 +198,89 @@ public sealed class AccesosTests(ApiFactory api) : IClassFixture<ApiFactory>, IA
         Assert.Equal(1, await api.ScalarAsync<long>("SELECT count(*) FROM autorizacion_objeto_transicion WHERE id_autorizacion_objeto = @p0 AND estado_nuevo = 'Rechazada' AND motivo = 'Sin SOAT vigente'", idObjeto));
     }
 
+    private async Task<int> VehiculoDeAsync(int persona, string marca)
+    {
+        var vehiculo = await api.ScalarAsync<int>("INSERT INTO vehiculo (id_organizacion, placa, placa_normalizada, tipo, activo) VALUES (@p0, @p1, @p1, 'Automóvil', true) RETURNING id_vehiculo", _orgA, $"{marca}{_sufijo[..4].ToUpperInvariant()}");
+        await api.EjecutarAsync("INSERT INTO persona_vehiculo (id_organizacion, id_persona, id_vehiculo, relacion, activo) VALUES (@p0, @p1, @p2, 'Propietario', true)", _orgA, persona, vehiculo);
+        return vehiculo;
+    }
+
+    [Fact]
+    public async Task Aprobacion_general_aprueba_la_persona_y_sus_vehiculos_pendientes_en_una_sola_decision()
+    {
+        var admin = await Cliente("admin");
+        var persona = await PersonaAsync(admin);
+        var v1 = await VehiculoDeAsync(persona, "AG");
+        var v2 = await VehiculoDeAsync(persona, "AH");
+        var id = await Crear(admin, Registro(persona, _catVisitante, "Diaria",
+            ("objetos", new[] { new { tipoObjeto = "Vehiculo", idObjeto = v1 }, new { tipoObjeto = "Vehiculo", idObjeto = v2 } })));
+
+        var final = await Leer(await admin.PostAsJsonAsync($"/api/accesos/{id}/aprobar", new { motivo = (string?)null, aprobarObjetos = true }), HttpStatusCode.OK);
+
+        Assert.Equal("Aprobada", final.GetProperty("estado").GetString());
+        Assert.All(final.GetProperty("objetos").EnumerateArray(), o => Assert.Equal("Aprobada", o.GetProperty("estado").GetString()));
+        Assert.Equal(2, await api.ScalarAsync<long>("SELECT count(*) FROM autorizacion_objeto_transicion t JOIN autorizacion_objeto o ON o.id_autorizacion_objeto = t.id_autorizacion_objeto WHERE o.id_autorizacion = @p0 AND t.estado_nuevo = 'Aprobada'", id));
+        Assert.Equal(2, await api.ScalarAsync<long>("SELECT count(*) FROM auditoria WHERE entidad = 'AutorizacionObjeto' AND accion = 'Aprobar' AND id_registro IN (SELECT id_autorizacion_objeto::text FROM autorizacion_objeto WHERE id_autorizacion = @p0)", id));
+    }
+
+    [Fact]
+    public async Task Sin_aprobacion_general_los_vehiculos_siguen_pendientes_y_el_rechazo_es_uno_por_uno()
+    {
+        var admin = await Cliente("admin");
+        var persona = await PersonaAsync(admin);
+        var v1 = await VehiculoDeAsync(persona, "AI");
+        var v2 = await VehiculoDeAsync(persona, "AJ");
+        var registro = await Leer(await admin.PostAsJsonAsync("/api/accesos", Registro(persona, _catVisitante, "Diaria",
+            ("objetos", new[] { new { tipoObjeto = "Vehiculo", idObjeto = v1 }, new { tipoObjeto = "Vehiculo", idObjeto = v2 } }))), HttpStatusCode.Created);
+        var id = registro.GetProperty("idAutorizacion").GetInt32();
+        var ids = registro.GetProperty("objetos").EnumerateArray().Select(o => o.GetProperty("idAutorizacionObjeto").GetInt32()).ToArray();
+
+        var tras = await Leer(await Decidir(admin, id, "aprobar"), HttpStatusCode.OK);
+        Assert.All(tras.GetProperty("objetos").EnumerateArray(), o => Assert.Equal("Pendiente", o.GetProperty("estado").GetString()));
+
+        await Leer(await admin.PostAsJsonAsync($"/api/accesos/{id}/objetos/{ids[0]}/rechazar", new { motivo = "Sin SOAT" }), HttpStatusCode.OK);
+        var final = await Leer(await admin.PostAsJsonAsync($"/api/accesos/{id}/objetos/{ids[1]}/aprobar", new { motivo = (string?)null }), HttpStatusCode.OK);
+        var estados = final.GetProperty("objetos").EnumerateArray().ToDictionary(o => o.GetProperty("idAutorizacionObjeto").GetInt32(), o => o.GetProperty("estado").GetString());
+        Assert.Equal("Rechazada", estados[ids[0]]);
+        Assert.Equal("Aprobada", estados[ids[1]]);
+    }
+
+    [Fact]
+    public async Task Aprobacion_general_deja_pendientes_los_vehiculos_que_ya_no_son_validos()
+    {
+        var admin = await Cliente("admin");
+        var persona = await PersonaAsync(admin);
+        var bueno = await VehiculoDeAsync(persona, "AK");
+        var inactivo = await VehiculoDeAsync(persona, "AL");
+        var id = await Crear(admin, Registro(persona, _catVisitante, "Diaria",
+            ("objetos", new[] { new { tipoObjeto = "Vehiculo", idObjeto = bueno }, new { tipoObjeto = "Vehiculo", idObjeto = inactivo } })));
+        await api.EjecutarAsync("UPDATE vehiculo SET activo = false WHERE id_vehiculo = @p0", inactivo);
+
+        var final = await Leer(await admin.PostAsJsonAsync($"/api/accesos/{id}/aprobar", new { motivo = (string?)null, aprobarObjetos = true }), HttpStatusCode.OK);
+
+        Assert.Equal("Aprobada", final.GetProperty("estado").GetString());
+        var porObjeto = final.GetProperty("objetos").EnumerateArray().ToDictionary(o => o.GetProperty("idObjeto").GetInt32(), o => o.GetProperty("estado").GetString());
+        Assert.Equal("Aprobada", porObjeto[bueno]);
+        Assert.Equal("Pendiente", porObjeto[inactivo]);
+    }
+
+    [Fact]
+    public async Task El_anfitrion_sin_permiso_de_aprobar_vehiculos_no_puede_hacer_la_aprobacion_general_pero_si_aprobar_a_la_persona()
+    {
+        var admin = await Cliente("admin");
+        var anfitrion = await Cliente("anfitrion");
+        var persona = await PersonaAsync(admin);
+        var v = await VehiculoDeAsync(persona, "AM");
+        var id = await Crear(admin, Registro(persona, _catVisitante, "Diaria", ("idMembresiaResponsable", _membresiaAnfitrion),
+            ("objetos", new[] { new { tipoObjeto = "Vehiculo", idObjeto = v } })));
+
+        await Leer(await anfitrion.PostAsJsonAsync($"/api/accesos/{id}/aprobar", new { motivo = (string?)null, aprobarObjetos = true }), HttpStatusCode.Forbidden);
+        Assert.Equal("Pendiente", await api.ScalarAsync<string>("SELECT estado FROM autorizacion WHERE id_autorizacion = @p0", id)); // todo o nada
+
+        await Leer(await anfitrion.PostAsJsonAsync($"/api/accesos/{id}/aprobar", new { motivo = (string?)null }), HttpStatusCode.OK);
+        Assert.Equal("Pendiente", await api.ScalarAsync<string>("SELECT estado FROM autorizacion_objeto WHERE id_autorizacion = @p0", id));
+    }
+
     [Fact]
     public async Task Rechazo_y_revocacion_exigen_motivo_y_solo_decide_quien_tiene_permiso_o_el_anfitrion()
     {

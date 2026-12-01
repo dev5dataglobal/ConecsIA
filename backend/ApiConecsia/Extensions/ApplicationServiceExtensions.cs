@@ -38,6 +38,15 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<RecuperacionContrasenaService>();
         services.AddSingleton<IEnviadorCorreo, SmtpEnviadorCorreo>();
+        // Correo de acceso con QR y carnet digital: token firmado, outbox y proceso de fondo.
+        services.AddSingleton<TokenQrFirmado>();
+        services.AddScoped<MarcaService>();
+        services.AddScoped<CarnetService>();
+        services.AddScoped<CredencialesQrService>();
+        services.AddScoped<NotificadorAcceso>();
+        services.AddScoped<EnvioAccesoService>();
+        services.AddScoped<ProcesadorOutboxLote>();
+        services.AddHostedService<ProcesadorOutbox>();
         services.AddHttpContextAccessor();
         services.AddScoped<IOrganizationContext, OrganizationContext>();
 

@@ -48,6 +48,11 @@ public sealed class RegistroAccesoEntrada
 public sealed class DecisionAccesoEntrada
 {
     public string? Motivo { get; set; }
+    /// <summary>
+    /// Solo al aprobar: aprueba en el mismo acto los vehículos y dispositivos pendientes del registro (aprobación general).
+    /// Rechazar o revocar un objeto sigue siendo uno por uno. Los objetos que ya no son válidos (inactivos o desvinculados) quedan pendientes.
+    /// </summary>
+    public bool AprobarObjetos { get; set; }
 }
 
 public sealed class HorarioAccesoEntrada

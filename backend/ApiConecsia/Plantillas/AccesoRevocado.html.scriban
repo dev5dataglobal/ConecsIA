@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ asunto | html.escape }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:12px;overflow:hidden;">
+    <tr><td align="center" style="background-color:{{ color_primario }};padding:24px 16px;">
+      {{ if tiene_logo }}<img src="cid:logo" alt="{{ organizacion | html.escape }}" height="56" style="display:block;max-height:56px;width:auto;border:0;margin:0 auto 8px;">{{ end }}
+      <div style="font-size:20px;font-weight:bold;color:#ffffff;">{{ organizacion | html.escape }}</div>
+    </td></tr>
+    <tr><td style="padding:24px;">
+      <h1 style="margin:0 0 8px;font-size:22px;line-height:28px;color:{{ color_secundario }};">{{ titulo | html.escape }}</h1>
+      <p style="margin:0;font-size:15px;line-height:22px;">Hola {{ nombre | html.escape }}, {{ bienvenida | html.escape }}</p>
+      <p style="margin:12px 0 0;font-size:14px;line-height:20px;color:#334155;">El código QR que recibiste antes ya no habilita nuevos ingresos.</p>
+    </td></tr>
+    <tr><td style="padding:16px 24px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:12px;line-height:18px;color:#64748b;">{{ pie | html.escape }}</p>
+      {{ if contacto }}<p style="margin:6px 0 0;font-size:12px;line-height:18px;color:#64748b;">{{ contacto | html.escape }}</p>{{ end }}
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

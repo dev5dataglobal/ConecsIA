@@ -8,6 +8,7 @@ import { UsuariosSeccion } from './UsuariosSeccion'
 import { SedesAreasSeccion } from './SedesAreasSeccion'
 import { ZonasSeccion } from './ZonasSeccion'
 import { PuntosAccesoSeccion } from './PuntosAccesoSeccion'
+import { MarcaSeccion } from './MarcaSeccion'
 import { SECCIONES, type Seccion } from './secciones'
 import './administracion.css'
 
@@ -26,7 +27,7 @@ export function AdministracionPage({ seccion }: { seccion: Seccion }) {
       ))}
     </nav>
   )
-  const Componente = { usuarios: UsuariosSeccion, perfiles: PerfilesSeccion, organizaciones: OrganizacionesSeccion, 'zonas-empresariales': ZonasSeccion, sedes: SedesAreasSeccion, 'puntos-acceso': PuntosAccesoSeccion }[seccion]
+  const Componente = { usuarios: UsuariosSeccion, perfiles: PerfilesSeccion, organizaciones: OrganizacionesSeccion, 'zonas-empresariales': ZonasSeccion, sedes: SedesAreasSeccion, 'puntos-acceso': PuntosAccesoSeccion, marca: MarcaSeccion }[seccion]
   return <Componente pestanas={pestanas} />
 }
 

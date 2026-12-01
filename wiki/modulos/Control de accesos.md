@@ -64,7 +64,7 @@ Nuevo controlador `/api/accesos` (`AccesosController.cs`, `AccesosController.Mov
 |---|---|---|
 | Listar / detalle / opciones | `GET /api/accesos`, `/{id}`, `/opciones` | Control de accesos·Consultar |
 | Crear (único punto de creación) | `POST /api/accesos` | Control de accesos·Añadir (+ Añadir de Vehículos/Dispositivos si lleva objetos) |
-| Aprobar / rechazar | `POST /{id}/aprobar`, `/{id}/rechazar` | Autorizaciones·Editar, o el anfitrión si la categoría usa flujo Anfitrion |
+| Aprobar / rechazar | `POST /{id}/aprobar`, `/{id}/rechazar` | Autorizaciones·Editar, o el anfitrión si la categoría usa flujo Anfitrion. `aprobar` acepta `aprobarObjetos: true` (aprobación general, D-63) |
 | Revocar / cancelar | `POST /{id}/revocar` · `/{id}/cancelar` | Autorizaciones·Editar · Control de accesos·Editar |
 | Cambiar horario | `PUT /{id}/horario` | Control de accesos·Editar; si está Aprobado, Autorizaciones·Editar |
 | Objetos | `POST /{id}/objetos`, `/{id}/objetos/{idObjeto}/aprobar\|rechazar\|revocar` | Añadir del módulo del objeto · Autorizaciones·Editar |
