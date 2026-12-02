@@ -155,6 +155,19 @@ erDiagram
         timestamptz creado_en
     }
 
+    %% 2026-12-01: recuperación de contraseña (migración EstadoRecuperacionContrasena).
+    %% Solo el hash SHA-256 del token; vencido = Pendiente con expira_en pasado (no se persiste).
+    RECUPERACION_CONTRASENA {
+        bigint id_recuperacion_contrasena PK
+        int id_usuario FK
+        string token_hash UK "SHA-256 hex, 64"
+        timestamptz creado_en
+        timestamptz expira_en
+        timestamptz usado_en "solo Utilizada"
+        string estado "Pendiente | Utilizada | Anulada"
+        timestamptz anulada_en
+    }
+
     MEMBRESIA_ORGANIZACION {
         int id_membresia PK
         int id_organizacion FK
@@ -704,6 +717,7 @@ erDiagram
     %% =====================================================
 
     USUARIO ||--o{ MEMBRESIA_ORGANIZACION : pertenece
+    USUARIO ||--o{ RECUPERACION_CONTRASENA : "solicita restablecer"
     ORGANIZACION ||--o{ MEMBRESIA_ORGANIZACION : agrupa
     PERSONA |o--o| MEMBRESIA_ORGANIZACION : vinculada
     ORGANIZACION ||--o{ ROL : configura

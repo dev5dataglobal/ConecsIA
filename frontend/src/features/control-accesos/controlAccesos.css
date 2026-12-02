@@ -20,7 +20,7 @@
 .ca-dias-opciones input:focus-visible + span { box-shadow: var(--ui-foco); }
 
 
-.au-estado[data-estado='Cancelada'], .au-estado[data-estado='Vencida'], .au-estado[data-estado='Agotada'] { background: #f1f0f5; color: var(--ui-texto-3); }
+.au-estado[data-estado='Cancelada'], .au-estado[data-estado='Vencida'], .au-estado[data-estado='Agotada'] { background: var(--ui-neutro-tenue); color: var(--ui-texto-3); }
 .au-vigencia[data-vigencia='Consumida'] { color: var(--ui-texto-3); }
 
 @media (max-width: 560px) { .ca-modalidades-opciones { grid-template-columns: minmax(0, 1fr); } }
@@ -49,8 +49,8 @@
 .vi-presencia li:has(.pe-subformulario) { flex-direction: column; align-items: stretch; }
 /* La acción de cada tarjeta (salida) va debajo y conserva el estilo de botón secundario, no el de la tarjeta. */
 .vi-presencia li { flex-direction: column; align-items: stretch; }
-.vi-presencia li > button.ad-boton-sec { display: inline-flex; justify-content: center; width: auto; height: auto; padding: 0.5rem 0.9rem; border: 1px solid #d7d0fa; background: #f5f3ff; color: var(--ui-violeta-2); text-align: center; }
+.vi-presencia li > button.ad-boton-sec { display: inline-flex; justify-content: center; width: auto; height: auto; padding: 0.5rem 0.9rem; border: 1px solid var(--ui-violeta-borde); background: var(--ui-violeta-tenue); color: var(--ui-violeta-2); text-align: center; }
 
 /* Categoría de acceso como etiqueta: distingue visitas, contratistas, etc. en la lista única (ADR-029). */
-.ca-categoria { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--ui-borde, currentColor); font-size: 0.78rem; font-weight: 600; }
-.ca-categoria[data-flujo="Anfitrion"] { background: color-mix(in srgb, var(--ui-primario, #2563eb) 12%, transparent); }
+.ca-categoria { display: inline-block; padding: 0.25rem 0.7rem; border: 1px solid var(--ui-violeta-borde); border-radius: 999px; background: var(--ui-violeta-tenue); color: var(--ui-violeta-2); font-size: 0.78rem; font-weight: 650; line-height: 1.25; }
+.ca-categoria[data-flujo="Anfitrion"] { background: var(--ui-violeta-tenue); }

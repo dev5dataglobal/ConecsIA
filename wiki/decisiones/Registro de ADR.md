@@ -36,7 +36,7 @@ Decisiones técnicas extraídas de las decisiones implícitas del [[PRD v0.1]] (
 | [[ADR-022 Autenticación de desarrollo provisional]] | seguridad | **Aprobado 2026-10-19** (solo Development/pruebas) | — |
 | [[ADR-023 Acceso a módulos por rol en base de datos]] | seguridad | **Implementado 2026-10-22** (solicitud del usuario; detalles de diseño del agente por revisar) | D-23 |
 | [[ADR-024 Acciones por módulo y contexto de organización]] | seguridad | **Implementado 2026-10-24** (solicitud del usuario; detalles de diseño del agente por revisar) | D-24..D-28 |
-| [[ADR-025 Sesión renovable y recuperación de contraseña]] | seguridad | **Implementado 2026-10-26** (solicitud del usuario; detalles de diseño del agente por revisar) | D-29, D-30 |
+| [[ADR-025 Sesión renovable y recuperación de contraseña]] | seguridad | **Implementado 2026-10-26**; recuperación completada 2026-12-01 (solicitud del usuario; detalles de diseño del agente por revisar) | D-29, D-30, D-64 |
 | [[ADR-026 Autorización de ingreso de vehículos y dispositivos]] | dominio | **Implementado 2026-10-26** (solicitud del usuario; modelo separado del PRD por validar) | D-31, D-32, D-33 |
 | [[ADR-027 Punto de acceso como entidad dentro de la zona]] | persistencia | **Obsoleta 2026-10-31** (reemplazada por ADR-028) | — |
 | [[ADR-028 Zona empresarial por sede y retiro de zonas de acceso]] | persistencia | **Implementado 2026-10-31** (solicitud del usuario) | D-43, D-48 |

@@ -1,10 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/problemDetails'
 import { useT } from '../../shared/i18n/traductor'
 import { ProblemDetailsAlert } from '../../shared/ui/ProblemDetailsAlert'
-import { ingresar, restablecerContrasena, solicitarRecuperacion } from './apiSesion'
+import { ingresar, restablecerContrasena, solicitarRecuperacion, validarEnlaceRecuperacion } from './apiSesion'
 import { haySesion } from './sesion'
 import './ingresar.css'
 
@@ -45,13 +45,31 @@ export type ModoIngreso = 'ingresar' | 'recuperar' | 'restablecer'
 
 const CABECERAS: Record<ModoIngreso, { etiqueta: string; titulo: string; texto: string }> = {
   ingresar: { etiqueta: 'Pase de ingreso', titulo: 'Bienvenido de nuevo', texto: 'Identifícate para abrir tu turno.' },
-  recuperar: { etiqueta: 'Recuperar acceso', titulo: '¿Olvidaste tu contraseña?', texto: 'Te enviaremos un enlace para crear una nueva.' },
-  restablecer: { etiqueta: 'Nueva contraseña', titulo: 'Crea tu contraseña', texto: 'El enlace sirve una sola vez y vence en minutos.' },
+  recuperar: { etiqueta: 'Recuperar acceso', titulo: '¿Olvidaste tu contraseña?', texto: 'Ingresa el correo de tu cuenta y te enviaremos las instrucciones.' },
+  restablecer: { etiqueta: 'Nueva contraseña', titulo: 'Restablece tu contraseña', texto: 'El enlace sirve una sola vez y vence en minutos.' },
 }
 
-/** Misma regla que el servidor (PoliticaContrasena); el servidor la vuelve a validar. */
+const CABECERA_RESTABLECIDA = {
+  etiqueta: 'Acceso recuperado',
+  titulo: 'Contraseña restablecida',
+  texto: 'Ya puedes iniciar sesión con tu nueva contraseña.',
+}
+
+/** Reglas de PoliticaContrasena (servidor), solo como guía visual: el servidor las vuelve a validar. */
+const REGLAS_CONTRASENA = [
+  { id: 'longitud', texto: 'Al menos 8 caracteres', cumple: (v: string) => v.length >= 8 },
+  { id: 'mayuscula', texto: 'Una letra mayúscula', cumple: (v: string) => /[A-ZÁÉÍÓÚÑÜ]/.test(v) },
+  { id: 'minuscula', texto: 'Una letra minúscula', cumple: (v: string) => /[a-záéíóúñü]/.test(v) },
+  { id: 'numero', texto: 'Un número', cumple: (v: string) => /\d/.test(v) },
+] as const
+
 export function contrasenaValida(valor: string) {
-  return valor.length >= 8 && /[A-ZÁÉÍÓÚÑ]/.test(valor) && /[a-záéíóúñ]/.test(valor) && /\d/.test(valor)
+  return REGLAS_CONTRASENA.every((regla) => regla.cumple(valor))
+}
+
+/** Misma forma que valida el servidor (SolicitarRecuperacionDto). */
+function correoConFormatoValido(valor: string) {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(valor.trim())
 }
 
 export function IngresarPage({ modo = 'ingresar' }: { modo?: ModoIngreso }) {
@@ -59,6 +77,7 @@ export function IngresarPage({ modo = 'ingresar' }: { modo?: ModoIngreso }) {
   const pase = useRef<HTMLDivElement>(null)
   const reducido = useMovimientoReducido()
   const [estadoPase, setEstadoPase] = useState<'listo' | 'validando' | 'rechazado'>('listo')
+  const [restablecida, setRestablecida] = useState(false)
 
   useEffect(() => {
     if (reducido) return
@@ -86,7 +105,7 @@ export function IngresarPage({ modo = 'ingresar' }: { modo?: ModoIngreso }) {
   }
 
   const visibles = [0, 1, 2].map((k) => EJEMPLOS[(indice + k) % EJEMPLOS.length]!)
-  const cabecera = CABECERAS[modo]
+  const cabecera = modo === 'restablecer' && restablecida ? CABECERA_RESTABLECIDA : CABECERAS[modo]
 
   return (
     <main className="lg">
@@ -188,7 +207,7 @@ export function IngresarPage({ modo = 'ingresar' }: { modo?: ModoIngreso }) {
 
             {modo === 'ingresar' && <FormularioIngreso onEstado={setEstadoPase} />}
             {modo === 'recuperar' && <FormularioRecuperar onEstado={setEstadoPase} />}
-            {modo === 'restablecer' && <FormularioRestablecer onEstado={setEstadoPase} />}
+            {modo === 'restablecer' && <FormularioRestablecer onEstado={setEstadoPase} onRestablecida={() => setRestablecida(true)} />}
 
             <footer className="lg-pase-pie">
               <span className="lg-estado">
@@ -318,12 +337,19 @@ function FormularioIngreso({ onEstado }: { onEstado: Estado }) {
 
 function FormularioRecuperar({ onEstado }: { onEstado: Estado }) {
   const [correo, setCorreo] = useState('')
+  const [error, setError] = useState<string>()
   const solicitud = useMutation({ mutationFn: () => solicitarRecuperacion(correo.trim()) })
-  useEstadoPase(onEstado, solicitud.isPending, solicitud.isError)
+  useEstadoPase(onEstado, solicitud.isPending, solicitud.isError || Boolean(error))
 
   function enviar(evento: FormEvent) {
     evento.preventDefault()
-    if (!solicitud.isPending) solicitud.mutate()
+    const mensaje = !correo.trim()
+      ? 'Ingresa tu correo electrónico.'
+      : !correoConFormatoValido(correo)
+        ? 'Ingresa un correo electrónico con formato válido.'
+        : undefined
+    setError(mensaje)
+    if (!mensaje && !solicitud.isPending) solicitud.mutate()
   }
 
   if (solicitud.isSuccess) {
@@ -332,17 +358,22 @@ function FormularioRecuperar({ onEstado }: { onEstado: Estado }) {
         <p className="lg-aviso" role="status">
           {solicitud.data.mensaje} Revisa también la carpeta de correo no deseado. El enlace vence pronto y sirve una sola vez.
         </p>
-        <Link className="lg-enviar lg-enviar-enlace" to="/ingresar">Volver a iniciar sesión</Link>
+        <Link className="lg-enviar lg-enviar-enlace" to="/ingresar">Volver al inicio de sesión</Link>
       </div>
     )
   }
 
   return (
-    <form onSubmit={enviar} className="lg-form">
+    <form onSubmit={enviar} className="lg-form" noValidate>
+      {error && <p className="lg-aviso" data-tono="error" role="alert">{error}</p>}
       {solicitud.error instanceof ApiError && solicitud.error.status === 503 ? (
         // Correo sin configurar: se informa con claridad en lugar de simular el envío.
         <p className="lg-aviso" data-tono="error" role="alert">
           {solicitud.error.problem.detail ?? 'La recuperación de contraseña no está disponible en este momento.'}
+        </p>
+      ) : solicitud.error instanceof ApiError && solicitud.error.status === 429 ? (
+        <p className="lg-aviso" data-tono="error" role="alert">
+          Se hicieron demasiadas solicitudes desde este equipo. Espera unos minutos e inténtalo de nuevo.
         </p>
       ) : solicitud.error instanceof ApiError && (
         <div className="lg-error">
@@ -352,12 +383,12 @@ function FormularioRecuperar({ onEstado }: { onEstado: Estado }) {
       <CampoCorreo valor={correo} onChange={setCorreo} autoFocus />
       <button type="submit" className="lg-enviar" disabled={solicitud.isPending} aria-busy={solicitud.isPending}>
         <span className="lg-enviar-texto" data-oculto={solicitud.isPending || undefined}>
-          Enviar enlace
+          Enviar instrucciones
           <IconoFlecha />
         </span>
         <span className="lg-spinner" data-on={solicitud.isPending || undefined} aria-hidden="true" />
       </button>
-      <Link className="lg-link lg-volver" to="/ingresar">Volver a iniciar sesión</Link>
+      <Link className="lg-link lg-volver" to="/ingresar">Volver al inicio de sesión</Link>
     </form>
   )
 }
@@ -371,17 +402,55 @@ function useTokenRecuperacion() {
   return token
 }
 
-function FormularioRestablecer({ onEstado }: { onEstado: Estado }) {
+/** Códigos que el servidor devuelve cuando el enlace no sirve (vencido, usado, reemplazado o inválido). */
+const esErrorDeEnlace = (error: unknown) => error instanceof ApiError && Boolean(error.problem.code?.startsWith('ENLACE_RECUPERACION_'))
+
+function EnlaceNoValido({ titulo, detalle }: { titulo?: string; detalle?: string }) {
+  return (
+    <div className="lg-form">
+      <div className="lg-aviso" data-tono="error" role="alert">
+        <strong className="lg-aviso-titulo">{titulo ?? 'Enlace no válido'}</strong>
+        {detalle ?? 'El enlace de recuperación no es válido. Solicita uno nuevo.'}
+      </div>
+      <Link className="lg-enviar lg-enviar-enlace" to="/recuperar-contrasena">Solicitar un enlace nuevo</Link>
+      <Link className="lg-link lg-volver" to="/ingresar">Volver al inicio de sesión</Link>
+    </div>
+  )
+}
+
+function FormularioRestablecer({ onEstado, onRestablecida }: { onEstado: Estado; onRestablecida: () => void }) {
   const token = useTokenRecuperacion()
   const [nueva, setNueva] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
   const [mostrar, setMostrar] = useState(false)
   const [error, setError] = useState<string>()
-  const cambio = useMutation({ mutationFn: () => restablecerContrasena(token, nueva, confirmacion) })
-  useEstadoPase(onEstado, cambio.isPending, cambio.isError || Boolean(error))
+  const [intentado, setIntentado] = useState(false)
+
+  // El enlace se valida al abrir el formulario (y el servidor lo vuelve a validar al enviar).
+  // El token no forma parte de la clave de caché.
+  const enlace = useQuery({
+    queryKey: ['recuperacion-contrasena', 'enlace'],
+    queryFn: () => validarEnlaceRecuperacion(token).then(() => true),
+    enabled: Boolean(token),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  const cambio = useMutation({
+    mutationFn: () => restablecerContrasena(token, nueva, confirmacion),
+    onSuccess: onRestablecida,
+    onSettled: () => {
+      setNueva('')
+      setConfirmacion('')
+    },
+  })
+  useEstadoPase(onEstado, cambio.isPending || enlace.isFetching, cambio.isError || enlace.isError || Boolean(error))
+
+  const coinciden = confirmacion.length > 0 && nueva === confirmacion
 
   function enviar(evento: FormEvent) {
     evento.preventDefault()
+    setIntentado(true)
     const mensaje = !contrasenaValida(nueva)
       ? 'La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.'
       : nueva !== confirmacion
@@ -391,20 +460,29 @@ function FormularioRestablecer({ onEstado }: { onEstado: Estado }) {
     if (!mensaje && !cambio.isPending) cambio.mutate()
   }
 
-  if (!token) {
+  if (!token) return <EnlaceNoValido />
+
+  if (enlace.isPending) {
     return (
       <div className="lg-form">
-        <p className="lg-aviso" data-tono="error" role="alert">El enlace de recuperación no es válido. Solicita uno nuevo.</p>
-        <Link className="lg-enviar lg-enviar-enlace" to="/recuperar-contrasena">Solicitar un enlace</Link>
+        <p className="lg-aviso" role="status">Verificando el enlace de recuperación…</p>
       </div>
     )
+  }
+
+  const errorEnlace = enlace.isError ? enlace.error : esErrorDeEnlace(cambio.error) ? cambio.error : undefined
+  if (errorEnlace) {
+    const problema = errorEnlace instanceof ApiError ? errorEnlace.problem : undefined
+    return <EnlaceNoValido titulo={problema?.title} detalle={problema?.detail ?? 'No se pudo verificar el enlace. Inténtalo de nuevo.'} />
   }
 
   if (cambio.isSuccess) {
     return (
       <div className="lg-form">
-        <p className="lg-aviso" role="status">Tu contraseña se actualizó. Las sesiones abiertas se cerraron; inicia sesión con la nueva contraseña.</p>
-        <Link className="lg-enviar lg-enviar-enlace" to="/ingresar">Iniciar sesión</Link>
+        <p className="lg-aviso" data-tono="exito" role="status">
+          Tu contraseña se restableció correctamente. Por seguridad cerramos las sesiones abiertas; inicia sesión con la nueva contraseña.
+        </p>
+        <Link className="lg-enviar lg-enviar-enlace" to="/ingresar">Volver al inicio de sesión</Link>
       </div>
     )
   }
@@ -420,12 +498,14 @@ function FormularioRestablecer({ onEstado }: { onEstado: Estado }) {
       <label className="lg-campo">
         <input
           aria-label="Nueva contraseña"
+          aria-describedby="reglas-contrasena"
           type={mostrar ? 'text' : 'password'}
           name="nueva"
           autoComplete="new-password"
           placeholder=" "
           required
           autoFocus
+          maxLength={128}
           value={nueva}
           onChange={(e) => setNueva(e.target.value)}
         />
@@ -435,28 +515,53 @@ function FormularioRestablecer({ onEstado }: { onEstado: Estado }) {
       </label>
       <label className="lg-campo">
         <input
-          aria-label="Confirmar contraseña"
+          aria-label="Confirmar nueva contraseña"
           type={mostrar ? 'text' : 'password'}
           name="confirmacion"
           autoComplete="new-password"
           placeholder=" "
           required
+          maxLength={128}
           value={confirmacion}
           onChange={(e) => setConfirmacion(e.target.value)}
         />
-        <span className="lg-flotante">Confirmar contraseña</span>
+        <span className="lg-flotante">Confirmar nueva contraseña</span>
         <IconoCandado />
       </label>
-      <p className="lg-ayuda">Mínimo 8 caracteres, con mayúscula, minúscula y número.</p>
+      <ul className="lg-reglas" id="reglas-contrasena" aria-label="Requisitos de la contraseña">
+        {REGLAS_CONTRASENA.map((regla) => {
+          const ok = regla.cumple(nueva)
+          return (
+            <li key={regla.id} data-ok={ok || undefined} data-falta={(intentado && !ok) || undefined}>
+              <IconoRegla ok={ok} />
+              {regla.texto}
+              <span className="sr-only">{ok ? ' (cumple)' : ' (pendiente)'}</span>
+            </li>
+          )
+        })}
+        <li data-ok={coinciden || undefined} data-falta={(intentado && !coinciden) || undefined}>
+          <IconoRegla ok={coinciden} />
+          Las contraseñas coinciden
+          <span className="sr-only">{coinciden ? ' (cumple)' : ' (pendiente)'}</span>
+        </li>
+      </ul>
       <button type="submit" className="lg-enviar" disabled={cambio.isPending} aria-busy={cambio.isPending}>
         <span className="lg-enviar-texto" data-oculto={cambio.isPending || undefined}>
-          Guardar contraseña
+          Restablecer contraseña
           <IconoFlecha />
         </span>
         <span className="lg-spinner" data-on={cambio.isPending || undefined} aria-hidden="true" />
       </button>
-      <Link className="lg-link lg-volver" to="/recuperar-contrasena">Solicitar otro enlace</Link>
+      <Link className="lg-link lg-volver" to="/ingresar">Volver al inicio de sesión</Link>
     </form>
+  )
+}
+
+function IconoRegla({ ok }: { ok: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {ok ? <path d="m5 12.5 4.5 4.5L19 7.5" /> : <circle cx="12" cy="12" r="4" />}
+    </svg>
   )
 }
 

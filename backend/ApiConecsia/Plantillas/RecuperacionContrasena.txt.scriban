@@ -1,0 +1,13 @@
+Recuperación de contraseña
+
+Hola{{ if nombre }} {{ nombre }}{{ end }},
+
+Recibimos una solicitud para restablecer la contraseña de tu cuenta en ConecsIA. Para crear una nueva, abre este enlace:
+
+{{ enlace }}
+
+El enlace vence en {{ minutos }} minutos y solo puede usarse una vez. Si solicitas otro, este dejará de funcionar.
+
+¿No fuiste tú? Ignora este mensaje: tu contraseña no cambiará. Nunca te pediremos tu contraseña por correo.
+
+Mensaje automático de ConecsIA · Control de accesos. No respondas a este correo.

@@ -1,7 +1,7 @@
 ---
 tipo: indice
 estado: vigente
-actualizado: 2026-11-11
+actualizado: 2026-12-01
 tags: [conecsia]
 ---
 
@@ -30,7 +30,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Fases y MVP]] — secuencia propuesta (MVP = fases 0–4)
 
 ## Decisiones
-- [[Decisiones pendientes]] — D-01..D-57
+- [[Decisiones pendientes]] — D-01..D-64
 - [[Registro de ADR]] — ADR-001..ADR-020: 9 aprobados, 11 en Propuesta
 - Aprobados 2026-10-17: ADR-001, 002, 003, 004, 005, 014, 017, 018, 020
 - [[ADR-006 Identidad y sesiones]] — Aprobada 2026-10-19: opción A (ASP.NET Core Identity + cookie); cierra D-03
@@ -86,6 +86,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Zonas y puntos de acceso]] — **obsoleto 2026-10-31** (reemplazado por [[Puntos de acceso]])
 - [[Visitas]] — registro de visitas, estados, entrada/salida idempotentes, permanencias y personas dentro
 - [[Control de accesos]] — registro unificado, entradas y salidas de personas, vehículos y dispositivos (2026-11-11)
+- [[Recuperación de contraseña]] — «¿Olvidaste tu contraseña?»: enlace de un solo uso con hash, validación al cargar, límites y correo en segundo plano (2026-12-01)
 - [[Correo de acceso con QR y carnet digital]] — correo al aprobar con QR inline, carnet público ACTIVO/INACTIVO, validación en portería y marca por organización (2026-11-25)
 - [[Página pública de presentación]] — landing pública `/presentacion` con formulario de contacto conectado a `POST /api/publico/contactos`
 

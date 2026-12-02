@@ -15,6 +15,24 @@ public sealed class SesionOptions
     /// <summary>Vigencia del enlace de restablecimiento de contraseña.</summary>
     public int MinutosRecuperacion { get; set; } = 30;
 
-    /// <summary>URL pública de la SPA para construir el enlace de recuperación (p. ej. https://app.conecsia.co).</summary>
+    /// <summary>
+    /// URL pública de la SPA para construir el enlace de recuperación (p. ej. https://app.conecsia.co).
+    /// Fuera de Development debe ser HTTPS; si no, la recuperación se considera no configurada (503).
+    /// </summary>
     public string UrlFrontend { get; set; } = string.Empty;
+
+    /// <summary>Solicitudes de recuperación que se atienden por cuenta dentro de la ventana; las demás responden igual pero no envían correo.</summary>
+    public int MaximoSolicitudesRecuperacionPorUsuario { get; set; } = 3;
+
+    /// <summary>Ventana del límite por cuenta, en minutos.</summary>
+    public int VentanaSolicitudesRecuperacionMinutos { get; set; } = 60;
+
+    /// <summary>Solicitudes de recuperación por dirección IP dentro de <see cref="VentanaLimitePorIpMinutos"/> (política «recuperacion»).</summary>
+    public int LimiteRecuperacionPorIp { get; set; } = 5;
+
+    /// <summary>Validaciones de enlace y restablecimientos por dirección IP dentro de la ventana (política «restablecimiento»).</summary>
+    public int LimiteRestablecimientoPorIp { get; set; } = 20;
+
+    /// <summary>Ventana de los límites por IP, en minutos.</summary>
+    public int VentanaLimitePorIpMinutos { get; set; } = 15;
 }

@@ -276,7 +276,17 @@
   animation: lg-item 240ms var(--ease-out) both;
 }
 .lg-aviso[data-tono='error'] { background: rgb(220 38 38 / 0.08); color: #b42318; border-color: rgb(220 38 38 / 0.25); }
+.lg-aviso[data-tono='exito'] { background: rgb(22 163 74 / 0.08); color: #146c2e; border-color: rgb(22 163 74 / 0.25); }
+.lg-aviso-titulo { display: block; margin-bottom: 0.2rem; font-weight: 700; }
 .lg-ayuda { margin: -0.4rem 0 0; color: #8a8a96; font-size: 0.75rem; }
+.lg-reglas {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.3rem 0.75rem;
+  margin: -0.2rem 0 0; padding: 0; list-style: none; color: #8a8a96; font-size: 0.75rem;
+}
+.lg-reglas li { display: flex; align-items: center; gap: 0.35rem; transition: color 160ms ease; }
+.lg-reglas svg { flex: none; width: 0.9rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lg-reglas li[data-ok] { color: #15803d; }
+.lg-reglas li[data-falta] { color: #b42318; }
 .lg-enviar-enlace { text-decoration: none; }
 
 .lg-enviar {

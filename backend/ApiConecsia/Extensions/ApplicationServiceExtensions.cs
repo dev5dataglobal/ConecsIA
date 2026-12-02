@@ -37,6 +37,8 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<RecuperacionContrasenaService>();
+        services.AddSingleton<ColaCorreoRecuperacion>();
+        services.AddHostedService<ProcesadorCorreoRecuperacion>();
         services.AddSingleton<IEnviadorCorreo, SmtpEnviadorCorreo>();
         // Correo de acceso con QR y carnet digital: token firmado, outbox y proceso de fondo.
         services.AddSingleton<TokenQrFirmado>();

@@ -88,11 +88,19 @@ public sealed class AuthController(
         return NoContent();
     }
 
-    /// <summary>Responde 202 con el mismo mensaje exista o no la cuenta.</summary>
+    public const string MensajeSolicitudRecuperacion =
+        "Si el correo electrónico se encuentra registrado, recibirás instrucciones para restablecer tu contraseña.";
+
+    /// <summary>
+    /// Responde 202 con el mismo mensaje exista o no la cuenta (y sin esperar el envío del correo, que va en segundo plano).
+    /// Sin CSRF aplicable: no usa cookies y el cuerpo JSON fuerza preflight CORS.
+    /// </summary>
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitingExtensions.PoliticaRecuperacion)]
     [HttpPost("recuperar-contrasena")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> SolicitarRecuperacion([FromBody] SolicitarRecuperacionDto request, CancellationToken cancellationToken)
     {
@@ -102,26 +110,65 @@ public sealed class AuthController(
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Recuperación no disponible",
                 detail: "El envío de correos no está configurado. Comunícate con el administrador de tu organización.");
         }
-        return Accepted(new { mensaje = "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña." });
+        return Accepted(new { mensaje = MensajeSolicitudRecuperacion });
+    }
+
+    /// <summary>Valida el enlace al abrir el formulario, sin consumirlo. 204 si sirve; 400 con <c>code</c> si no.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.PoliticaRestablecimiento)]
+    [HttpPost("restablecer-contrasena/validar")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ValidarEnlace([FromBody] ValidarEnlaceRecuperacionDto request, CancellationToken cancellationToken)
+    {
+        var estado = await recuperacion.ValidarAsync(request.Token, cancellationToken);
+        return estado == EstadoEnlaceRecuperacion.Valido ? NoContent() : EnlaceNoValido(estado);
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitingExtensions.PoliticaRecuperacion)]
+    [EnableRateLimiting(RateLimitingExtensions.PoliticaRestablecimiento)]
     [HttpPost("restablecer-contrasena")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Restablecer([FromBody] RestablecerContrasenaDto request, CancellationToken cancellationToken)
     {
         if (request.NuevaContrasena != request.ConfirmacionContrasena)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Solicitud no válida", detail: "La confirmación no coincide con la nueva contraseña.");
+            return Problema("Solicitud no válida", "La confirmación no coincide con la nueva contraseña.", "CONTRASENAS_NO_COINCIDEN");
 
-        return await recuperacion.RestablecerAsync(request.Token, request.NuevaContrasena, cancellationToken) switch
+        var (resultado, enlace) = await recuperacion.RestablecerAsync(request.Token, request.NuevaContrasena, cancellationToken);
+        return resultado switch
         {
             ResultadoRecuperacion.Ok => NoContent(),
-            ResultadoRecuperacion.ContrasenaInvalida => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Solicitud no válida", detail: PoliticaContrasena.Mensaje),
-            _ => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enlace no válido",
-                detail: "El enlace de recuperación no es válido, ya se usó o venció. Solicita uno nuevo."),
+            ResultadoRecuperacion.ContrasenaInvalida => Problema("Solicitud no válida", PoliticaContrasena.Mensaje, "CONTRASENA_NO_CUMPLE_POLITICA"),
+            _ => EnlaceNoValido(enlace),
         };
+    }
+
+    /// <summary>Mensaje y código por motivo. Distinguirlos no revela cuentas: solo quien tiene el enlace lo consulta.</summary>
+    private ObjectResult EnlaceNoValido(EstadoEnlaceRecuperacion estado) => estado switch
+    {
+        EstadoEnlaceRecuperacion.Vencido => Problema("Enlace vencido",
+            "El enlace de recuperación venció. Solicita uno nuevo.", "ENLACE_RECUPERACION_VENCIDO"),
+        EstadoEnlaceRecuperacion.Utilizado => Problema("Enlace ya utilizado",
+            "Este enlace ya se usó para restablecer la contraseña. Si necesitas cambiarla de nuevo, solicita otro enlace.", "ENLACE_RECUPERACION_UTILIZADO"),
+        EstadoEnlaceRecuperacion.Reemplazado => Problema("Enlace reemplazado",
+            "Este enlace ya no es válido porque se solicitó uno más reciente. Usa el último correo recibido.", "ENLACE_RECUPERACION_REEMPLAZADO"),
+        _ => Problema("Enlace no válido",
+            "El enlace de recuperación no es válido. Verifica que lo copiaste completo o solicita uno nuevo.", "ENLACE_RECUPERACION_INVALIDO"),
+    };
+
+    private ObjectResult Problema(string titulo, string detalle, string codigo)
+    {
+        var problema = new ProblemDetails
+        {
+            Type = "https://httpstatuses.com/400",
+            Title = titulo,
+            Status = StatusCodes.Status400BadRequest,
+            Detail = detalle,
+        };
+        problema.Extensions["code"] = codigo;
+        problema.Extensions["traceId"] = HttpContext.TraceIdentifier;
+        return new ObjectResult(problema) { StatusCode = StatusCodes.Status400BadRequest, ContentTypes = { "application/problem+json" } };
     }
 
     /// <summary>

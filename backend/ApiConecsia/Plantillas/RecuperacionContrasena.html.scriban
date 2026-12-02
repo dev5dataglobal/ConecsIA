@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<title>{{ asunto | html.escape }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+<div style="display:none;max-height:0;overflow:hidden;">Restablece tu contraseña de ConecsIA. El enlace vence en {{ minutos }} minutos.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:12px;overflow:hidden;">
+    <tr><td align="center" style="background-color:#0B5FFF;padding:24px 16px;">
+      <div style="font-size:20px;font-weight:bold;color:#ffffff;">ConecsIA</div>
+      <div style="font-size:13px;color:#dbe7ff;margin-top:4px;">Visitantes y control de accesos</div>
+    </td></tr>
+    <tr><td style="padding:24px 24px 8px;">
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:28px;color:#0F172A;">Recuperación de contraseña</h1>
+      <p style="margin:0 0 12px;font-size:15px;line-height:22px;">Hola{{ if nombre }} {{ nombre | html.escape }}{{ end }},</p>
+      <p style="margin:0;font-size:15px;line-height:22px;">Recibimos una solicitud para restablecer la contraseña de tu cuenta en ConecsIA. Para crear una nueva, pulsa el botón:</p>
+    </td></tr>
+    <tr><td align="center" style="padding:20px 24px;">
+      <a href="{{ enlace | html.escape }}" style="display:inline-block;background-color:#0B5FFF;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 28px;border-radius:8px;">Restablecer contraseña</a>
+    </td></tr>
+    <tr><td style="padding:0 24px 8px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+        <tr><td style="padding:12px 14px;font-size:13px;line-height:19px;color:#334155;">
+          El enlace vence en <strong>{{ minutos }} minutos</strong> y solo puede usarse una vez. Si solicitas otro, este dejará de funcionar.
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:12px 24px 8px;">
+      <p style="margin:0;font-size:13px;line-height:19px;color:#334155;"><strong>¿No fuiste tú?</strong> Ignora este mensaje: tu contraseña no cambiará. Nunca te pediremos tu contraseña por correo.</p>
+    </td></tr>
+    <tr><td style="padding:8px 24px 20px;">
+      <p style="margin:0;font-size:12px;line-height:18px;color:#64748b;">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
+      <p style="margin:4px 0 0;font-size:12px;line-height:18px;word-break:break-all;"><a href="{{ enlace | html.escape }}" style="color:#0B5FFF;">{{ enlace | html.escape }}</a></p>
+    </td></tr>
+    <tr><td style="padding:16px 24px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:12px;line-height:18px;color:#64748b;">Mensaje automático de ConecsIA · Control de accesos. No respondas a este correo.</p>
+      <p style="margin:6px 0 0;font-size:12px;line-height:18px;color:#94a3b8;">© {{ anio }} ConecsIA</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

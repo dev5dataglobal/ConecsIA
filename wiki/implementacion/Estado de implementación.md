@@ -127,6 +127,25 @@ tags: [conecsia]
 - **Verificado:** `dotnet test` 56/56 (21 nuevas en `PersonasTests`); `vitest` 20/20 (4 nuevas); `tsc -b` limpio; navegador con API de verificación sobre base desechable (eliminada al terminar).
 - **Pendiente:** ver [[Personas#Pendiente]] (D-09, D-13, D-14, D-17, motivo de inactivación, FK `id_usuario_crea`, `DOC-001`, `VehiculoController` scaffold, paginación).
 
+## Recuperación de contraseña completada — 2026-12-01
+
+- **Implementado:** [[Recuperación de contraseña]] (rama `feat/correo-acceso-qr-carnet`, sin commit). Cambios:
+  - estado de la solicitud;
+  - validación del enlace al cargar con mensajes por motivo;
+  - correo con plantilla, enviado en segundo plano;
+  - límite por cuenta y límites por IP configurables;
+  - HTTPS obligatorio fuera de Development;
+  - indicadores de política y pantalla de confirmación.
+- **Migración:** `20261201222045_EstadoRecuperacionContrasena` (columnas `estado` y `anulada_en`, `CHECK`, índice `(id_usuario, creado_en)` y ajuste de datos). **No aplicada** a `conecsia` ni a Docker.
+- **Verificado:**
+  - `dotnet test` de `RecuperacionContrasenaTests` + `SesionTests`: 25/25 (las de recuperación salieron de `SesionTests`; 17 casos nuevos o ampliados);
+  - `vitest` de `features/sesion`: 12/12 (7 nuevos);
+  - `tsc -b` limpio;
+  - oxlint sin advertencias nuevas (las 3 que hay ya existían).
+  - Suite completa del backend: 153/154. La que falla es `CorreoQrCarnetTests.Revocar_deja_el_qr_inactivo_…` (esperaba ACTIVO y recibió INACTIVO). No toca la recuperación y se ejecutó a las 00:26 UTC, justo después del cambio de fecha en UTC (hipótesis: depende de la hora; falta confirmarlo).
+- **Sin verificar:** SMTP real, clientes de correo y navegador.
+- **Pendiente:** [[Decisiones pendientes|D-30]] y [[Decisiones pendientes|D-64]].
+
 ## Sesión renovable, recuperación de contraseña y ajustes de Perfiles — 2026-10-26
 
 - **Implementado (backend):** [[ADR-025 Sesión renovable y recuperación de contraseña]].

@@ -51,6 +51,10 @@ services:
       JWT__Audience: ${JWT_AUDIENCE:-ConecsIA.Client}
       JWT__DurationInMinutes: ${JWT_DURATION_MINUTES:-60}
       Sesion__UrlFrontend: http://localhost:${WEB_HOST_PORT:-8080}
+      # Recuperación de contraseña: vigencia del enlace y límites (fuera de Development la URL debe ser HTTPS).
+      Sesion__MinutosRecuperacion: ${RECUPERACION_MINUTOS:-30}
+      Sesion__MaximoSolicitudesRecuperacionPorUsuario: ${RECUPERACION_MAXIMO_POR_USUARIO:-3}
+      Sesion__LimiteRecuperacionPorIp: ${RECUPERACION_LIMITE_POR_IP:-5}
       # Correo: por defecto Mailpit (local). Para un SMTP real defina CORREO_* en .env (usuario y contraseña van como secretos, nunca en el código).
       Correo__Host: ${CORREO_HOST:-mailpit}
       Correo__Puerto: ${CORREO_PUERTO:-1025}

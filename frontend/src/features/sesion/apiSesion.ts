@@ -43,6 +43,10 @@ export async function cerrarSesion() {
 export const solicitarRecuperacion = (correo: string) =>
   apiFetch<{ mensaje: string }>('/api/auth/recuperar-contrasena', { method: 'POST', body: JSON.stringify({ correo }) })
 
+/** Comprueba el enlace al abrir el formulario, sin consumirlo (204 si sirve; 400 con `code` si venció, se usó o no existe). */
+export const validarEnlaceRecuperacion = (token: string) =>
+  apiFetch<void>('/api/auth/restablecer-contrasena/validar', { method: 'POST', body: JSON.stringify({ token }) })
+
 export const restablecerContrasena = (token: string, nuevaContrasena: string, confirmacionContrasena: string) =>
   apiFetch<void>('/api/auth/restablecer-contrasena', {
     method: 'POST',

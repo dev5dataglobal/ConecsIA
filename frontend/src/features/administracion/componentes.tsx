@@ -6,30 +6,42 @@ import { mensajeError } from './utilidades'
 
 /** Piezas compartidas por las secciones de administración (mismo lenguaje visual del dashboard). */
 
-export function Cabecera({ titulo, descripcion, accion, children, migas = 'Administración' }: { titulo: string; descripcion: string; accion?: ReactNode; children?: ReactNode; migas?: string }) {
+/** Icono del banner por sección de migas (solo presentación); `icono` lo sobrescribe. */
+const ICONO_POR_MIGAS: Record<string, NombreIcono> = { Operación: 'accesos', Administración: 'administracion', Reportes: 'reportes' }
+
+/**
+ * Banner de módulo: migas, icono, título, descripción y acciones. Las pestañas (`children`) se pintan
+ * justo debajo del banner, sobre fondo claro, para que el banner quede igual en todos los módulos.
+ */
+export function Cabecera({ titulo, descripcion, accion, children, migas = 'Administración', icono }: { titulo: string; descripcion: string; accion?: ReactNode; children?: ReactNode; migas?: string; icono?: NombreIcono }) {
   return (
-    <header className="ad-hero">
-      <div className="ad-hero-fondo" aria-hidden="true" />
-      <div className="ad-hero-fila">
-        <div>
-          <nav className="ad-migas" aria-label="Ruta de navegación">
-            Inicio <span aria-hidden="true">/</span> {migas}
-          </nav>
-          <h1>{titulo}</h1>
-          <p>{descripcion}</p>
+    <>
+      <header className="ad-hero">
+        <div className="ad-hero-fondo" aria-hidden="true" />
+        <div className="ad-hero-fila">
+          <div className="ad-hero-titulo">
+            <span className="ad-hero-icono" aria-hidden="true"><Icono nombre={icono ?? ICONO_POR_MIGAS[migas] ?? 'dashboard'} /></span>
+            <div>
+              <nav className="ad-migas" aria-label="Ruta de navegación">
+                Inicio <Icono nombre="derecha" /> {migas}
+              </nav>
+              <h1>{titulo}</h1>
+              {descripcion && <p>{descripcion}</p>}
+            </div>
+          </div>
+          {accion}
         </div>
-        {accion}
-      </div>
+      </header>
       {children}
-    </header>
+    </>
   )
 }
 
-/** Página de una sección: cabecera oscura con pestañas + tarjeta de contenido. */
-export function Marco({ titulo, descripcion, accion, pestanas, children, migas }: { titulo: string; descripcion: string; accion?: ReactNode; pestanas: ReactNode; children: ReactNode; migas?: string }) {
+/** Página de una sección: banner + pestañas + tarjeta de contenido. */
+export function Marco({ titulo, descripcion, accion, pestanas, children, migas, icono }: { titulo: string; descripcion: string; accion?: ReactNode; pestanas: ReactNode; children: ReactNode; migas?: string; icono?: NombreIcono }) {
   return (
     <div className="ad">
-      <Cabecera titulo={titulo} descripcion={descripcion} accion={accion} migas={migas}>{pestanas}</Cabecera>
+      <Cabecera titulo={titulo} descripcion={descripcion} accion={accion} migas={migas} icono={icono}>{pestanas}</Cabecera>
       <section id="ad-panel" className="ad-tarjeta" aria-label={titulo}>{children}</section>
     </div>
   )
@@ -166,7 +178,7 @@ export function BotonesFormulario({ onCancelar, pendiente, texto = 'Guardar' }: 
   return (
     <>
       <button type="button" className="ad-boton-sec" onClick={onCancelar}>Cancelar</button>
-      <button className="ad-boton" type="submit" disabled={pendiente}>{pendiente ? 'Guardando…' : texto}</button>
+      <button className="ad-boton" type="submit" disabled={pendiente} aria-busy={pendiente || undefined}>{pendiente ? 'Guardando…' : texto}</button>
     </>
   )
 }

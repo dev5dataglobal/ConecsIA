@@ -1,0 +1,87 @@
+/*
+ * ConecsIA · Design System · TOKENS (fuente única de verdad visual)
+ * ---------------------------------------------------------------
+ * Todo color, radio, sombra y espaciado de la interfaz sale de aquí. Para cambiar la identidad
+ * (color institucional, bordes, sombras) basta con editar este archivo.
+ * Capas:  1) paleta institucional  2) tokens semánticos (--ui-*)  3) estados  4) forma y movimiento.
+ * Contraste: el gris institucional (#838383) queda para bordes/íconos/texto grande; el texto
+ * secundario usa --ui-texto-3 (AA sobre blanco).
+ */
+:root {
+  /* 1 · Paleta institucional */
+  --marca-morado: #6953da;
+  --marca-lila: #9c8be7;
+  --marca-lima: #d5f379;
+  --marca-negro: #131315;
+  --marca-gris: #838383;
+  --marca-gris-claro: #eeeeec;
+  --marca-blanco: #fdfdfd;
+
+  /* Derivados tonales (hover, fondos suaves, bordes) */
+  --marca-morado-hover: #5641c4;
+  --marca-morado-hondo: #3a2a9c;
+  --marca-noche: #261b6b;
+  --marca-noche-2: #1d1452;
+  --marca-lila-tenue: #efecfb;
+  --marca-lila-borde: #d9d3f6;
+  --marca-lima-tinta: #3d5200;
+
+  /* 2 · Tokens semánticos de interfaz */
+  --ui-violeta: var(--marca-morado);
+  --ui-violeta-2: var(--marca-morado-hover);
+  --ui-violeta-tenue: var(--marca-lila-tenue);
+  --ui-violeta-borde: var(--marca-lila-borde);
+  --ui-violeta-claro: var(--marca-lila);
+  --ui-lima: var(--marca-lima);
+  --ui-lima-tinta: var(--marca-lima-tinta);
+
+  --ui-noche: var(--marca-noche);
+  --ui-noche-2: var(--marca-noche-2);
+  --ui-noche-borde: rgb(255 255 255 / 0.1);
+  --ui-noche-texto: #f3f1ff;
+  --ui-noche-tenue: #bdb6e6;
+
+  --ui-fondo: #f5f3fd;
+  --ui-superficie: var(--marca-blanco);
+  --ui-superficie-2: #faf9fe;
+  --ui-superficie-3: #f4f2fb;
+  --ui-linea: #e5e2f3;
+  --ui-linea-suave: #efedf8;
+  --ui-texto: var(--marca-negro);
+  --ui-texto-2: #4d4b5c;
+  --ui-texto-3: #6b6980;
+
+  /* 3 · Estados (fondo suave + texto con contraste AA) */
+  --ui-exito: #1f9d6a;
+  --ui-exito-tenue: #eaf9c9;
+  --ui-exito-texto: #2f4a00;
+  --ui-aviso-tenue: #fff3d6;
+  --ui-aviso-texto: #7a4f00;
+  --ui-rojo: #d1435b;
+  --ui-rojo-tenue: #fdecef;
+  --ui-rojo-texto: #a21f38;
+  --ui-info-tenue: #e6f1ff;
+  --ui-info-texto: #174f9c;
+  --ui-neutro-tenue: #eceaf4;
+  --ui-verde: var(--ui-exito);
+
+  /* 4 · Forma, sombras y movimiento */
+  --ui-radio-sm: 0.65rem;
+  --ui-radio: 1rem;
+  --ui-radio-lg: 1.5rem;
+  --ui-sombra: 0 1px 2px rgb(38 27 107 / 0.05), 0 10px 28px -14px rgb(38 27 107 / 0.2);
+  --ui-sombra-alta: 0 2px 4px rgb(38 27 107 / 0.08), 0 26px 50px -22px rgb(38 27 107 / 0.45);
+  --ui-foco: 0 0 0 3px rgb(105 83 218 / 0.35);
+  --ui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ui-degradado-marca: linear-gradient(135deg, #7b66ea 0%, var(--marca-morado) 45%, var(--marca-morado-hondo) 100%);
+  --ui-degradado-banner: linear-gradient(118deg, #4a37c4 0%, var(--marca-morado) 38%, #3b2aa6 72%, #2e2087 100%);
+  --ui-degradado-lateral: linear-gradient(180deg, #33258a 0%, var(--marca-noche) 55%, var(--marca-noche-2) 100%);
+
+  /* Escala de espaciado (referencia para componentes nuevos) */
+  --ui-esp-1: 0.25rem;
+  --ui-esp-2: 0.5rem;
+  --ui-esp-3: 0.75rem;
+  --ui-esp-4: 1rem;
+  --ui-esp-5: 1.5rem;
+  --ui-esp-6: 2rem;
+}

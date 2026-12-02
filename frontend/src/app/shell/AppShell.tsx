@@ -27,6 +27,7 @@ function leerColapsado() {
 export function AppShell() {
   const [colapsado, setColapsado] = useState(leerColapsado)
   const [drawerAbierto, setDrawerAbierto] = useState(false)
+  const [gruposCerrados, setGruposCerrados] = useState<Set<string>>(() => new Set())
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false)
   const [perfilAbierto, setPerfilAbierto] = useState(false)
   const [confirmarCierre, setConfirmarCierre] = useState(false)
@@ -62,6 +63,15 @@ export function AppShell() {
         // Preferencia solo de presentación; si no se puede guardar se usa en memoria.
       }
       return !valor
+    })
+  }
+
+  /** Los grupos del menú se pliegan con una transición; es solo presentación y no altera permisos ni rutas. */
+  function alternarGrupo(titulo: string) {
+    setGruposCerrados((actual) => {
+      const siguiente = new Set(actual)
+      if (!siguiente.delete(titulo)) siguiente.add(titulo)
+      return siguiente
     })
   }
 
@@ -104,9 +114,18 @@ export function AppShell() {
           {modulos.isLoading && <div className="sh-nav-cargando" aria-label="Cargando menú"><span /><span /><span /></div>}
           {modulos.isError && <p className="sh-nav-error">No se pudo cargar el menú.</p>}
           {grupos.map((grupo) => (
-            <div key={grupo.titulo} className="sh-grupo">
-              <span className="sh-grupo-titulo">{grupo.titulo}</span>
-              <ul>
+            <div key={grupo.titulo} className="sh-grupo" data-cerrado={gruposCerrados.has(grupo.titulo) || undefined}>
+              <button
+                type="button"
+                className="sh-grupo-titulo"
+                aria-expanded={!gruposCerrados.has(grupo.titulo)}
+                aria-controls={`sh-grupo-${grupo.titulo}`}
+                onClick={() => alternarGrupo(grupo.titulo)}
+              >
+                <span>{grupo.titulo}</span>
+                <Icono nombre="chevron" className="sh-grupo-chevron" />
+              </button>
+              <ul id={`sh-grupo-${grupo.titulo}`}>
                 {grupo.items.map((item) => (
                   <li key={item.codigo}>
                     {item.ruta ? (
@@ -173,6 +192,7 @@ export function AppShell() {
                 {inicial}
               </span>
               {correo && <span className="sh-usuario-correo">{correo}</span>}
+              <Icono nombre="chevron" className="sh-usuario-chevron" />
             </button>
             {menuUsuarioAbierto && (
               <div className="user-menu" role="menu">

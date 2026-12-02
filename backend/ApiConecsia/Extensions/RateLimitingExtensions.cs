@@ -1,13 +1,18 @@
 using System.Net;
 using System.Threading.RateLimiting;
+using ApiConecsia.Helpers;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace ApiConecsia.Extensions;
 
 public static class RateLimitingExtensions
 {
-    /// <summary>Recuperación de contraseña: 5 solicitudes por IP cada 15 minutos (además del límite global).</summary>
+    /// <summary>Solicitud de recuperación de contraseña: Sesion:LimiteRecuperacionPorIp (5) por IP cada Sesion:VentanaLimitePorIpMinutos (15), además del límite global.</summary>
     public const string PoliticaRecuperacion = "recuperacion";
+
+    /// <summary>Validar el enlace y restablecer la contraseña: Sesion:LimiteRestablecimientoPorIp (20) por IP en la misma ventana.</summary>
+    public const string PoliticaRestablecimiento = "restablecimiento";
 
     /// <summary>Formulario público de contacto: 5 envíos por IP cada hora (además del límite global).</summary>
     public const string PoliticaContacto = "contacto";
@@ -32,15 +37,8 @@ public static class RateLimitingExtensions
                             QueueLimit = 0
                         }));
 
-            options.AddPolicy(PoliticaRecuperacion, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(15),
-                        QueueLimit = 0
-                    }));
+            options.AddPolicy(PoliticaRecuperacion, httpContext => LimitePorIpRecuperacion(httpContext, o => o.LimiteRecuperacionPorIp));
+            options.AddPolicy(PoliticaRestablecimiento, httpContext => LimitePorIpRecuperacion(httpContext, o => o.LimiteRestablecimientoPorIp));
 
             options.AddPolicy(PoliticaContacto, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
@@ -67,4 +65,19 @@ public static class RateLimitingExtensions
 
         return services;
     }
+
+    /// <summary>Límite configurable (sección «Sesion»): se lee al crear la partición de cada IP.</summary>
+    private static RateLimitPartition<string> LimitePorIpRecuperacion(HttpContext httpContext, Func<SesionOptions, int> limite) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ =>
+            {
+                var o = httpContext.RequestServices.GetRequiredService<IOptions<SesionOptions>>().Value;
+                return new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Math.Max(1, limite(o)),
+                    Window = TimeSpan.FromMinutes(Math.Max(1, o.VentanaLimitePorIpMinutos)),
+                    QueueLimit = 0
+                };
+            });
 }

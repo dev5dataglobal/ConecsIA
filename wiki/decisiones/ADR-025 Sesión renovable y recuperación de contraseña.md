@@ -4,8 +4,8 @@ estado: implementado
 area: seguridad
 origen: PRD §5.2, §12.5; solicitud del usuario 2026-10-26
 fuentes: [PRD v0.1]
-relacionados: [ADR-006, ADR-023, ADR-024, D-03, D-21, D-29, D-30]
-actualizado: 2026-10-26
+relacionados: [ADR-006, ADR-023, ADR-024, D-03, D-21, D-29, D-30, D-64]
+actualizado: 2026-12-01
 tags: [conecsia, adr, seguridad]
 ---
 
@@ -34,6 +34,20 @@ tags: [conecsia, adr, seguridad]
 | Enlace | `{Sesion:UrlFrontend}/restablecer-contrasena#token=…`: el token va en el fragmento (no llega a logs de servidor ni a `Referer`) y la SPA lo retira de la barra de direcciones. |
 | Correo | `IEnviadorCorreo` → `SmtpEnviadorCorreo` (sección `Correo`). **Sin `Correo:Host`/`Correo:Remitente` o sin `Sesion:UrlFrontend` el endpoint responde 503** con un mensaje claro y no crea tokens: nunca se simula un envío. Un fallo del servidor SMTP se registra en el log y no se revela al cliente. |
 
+## Actualización 2026-12-01 — recuperación completada
+
+A pedido del usuario se cerraron las brechas de la recuperación. El detalle está en [[Recuperación de contraseña]]; los valores de los límites siguen como **Propuesta** ([[Decisiones pendientes|D-64]]).
+
+| Aspecto | Cambio |
+|---|---|
+| Estado de la solicitud | Columnas `estado` (`Pendiente`/`Utilizada`/`Anulada`) y `anulada_en`, más el índice `(id_usuario, creado_en)` (migración `EstadoRecuperacionContrasena`). Una solicitud nueva **anula** las anteriores en vez de marcarlas como usadas. |
+| Validar al cargar | `POST /api/auth/restablecer-contrasena/validar` (no consume el token). Los errores llevan `code`: `ENLACE_RECUPERACION_INVALIDO`, `_VENCIDO`, `_UTILIZADO` o `_REEMPLAZADO`. |
+| Enumeración | Mensaje genérico de la especificación. El correo se envía en segundo plano (`ColaCorreoRecuperacion`), de modo que el tiempo de respuesta no depende de SMTP. |
+| Límites | Por cuenta: 3 cada 60 min; si se supera, responde igual pero no envía. Por IP: `recuperacion` 5 y `restablecimiento` 20 cada 15 min. Todos son configurables en `Sesion`. |
+| HTTPS | Fuera de Development, `Sesion:UrlFrontend` debe ser HTTPS; si no lo es, responde 503. |
+| Correo | Plantilla Scriban `RecuperacionContrasena` (HTML + texto) con saludo, botón, vigencia y advertencia. |
+| Restablecer | Valida el enlace antes que la política, por lo que un intento rechazado no consume el enlace. Además anula los demás pendientes del usuario. |
+
 ## Alternativas consideradas
 
 - Mantener solo JWT en memoria (sin renovación): «Recordarme» imposible sin guardar tokens en almacenamiento del navegador ⇒ descartado.
@@ -49,3 +63,4 @@ tags: [conecsia, adr, seguridad]
 > - El cierre por **30 min de inactividad** (D-03c) **no está implementado** (tampoco lo estaba antes). Ver D-29.
 > - Ampliar «Recordarme» más allá de 8 h requiere decisión (D-29).
 > - Correo de producción (proveedor, remitente, SPF/DKIM) sin definir (D-30).
+> - Límites de recuperación y aviso «tu contraseña cambió» (D-64).

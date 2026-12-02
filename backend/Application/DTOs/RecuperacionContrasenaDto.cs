@@ -4,8 +4,15 @@ namespace ConecsIA.Application.DTOs;
 
 public sealed class SolicitarRecuperacionDto
 {
-    [Required(ErrorMessage = "El correo es obligatorio."), EmailAddress(ErrorMessage = "El correo no es válido."), MaxLength(320)]
+    [Required(ErrorMessage = "El correo electrónico es obligatorio."), MaxLength(320, ErrorMessage = "El correo electrónico es demasiado largo.")]
+    [RegularExpression(@"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$", ErrorMessage = "Ingresa un correo electrónico con formato válido.")]
     public string Correo { get; set; } = string.Empty;
+}
+
+public sealed class ValidarEnlaceRecuperacionDto
+{
+    [Required(ErrorMessage = "El enlace de recuperación no es válido."), MaxLength(200)]
+    public string Token { get; set; } = string.Empty;
 }
 
 public sealed class RestablecerContrasenaDto
@@ -13,7 +20,7 @@ public sealed class RestablecerContrasenaDto
     [Required(ErrorMessage = "El enlace de recuperación no es válido."), MaxLength(200)]
     public string Token { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "La nueva contraseña es obligatoria."), MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres."), MaxLength(128)]
+    [Required(ErrorMessage = "La nueva contraseña es obligatoria."), MaxLength(128, ErrorMessage = "La contraseña no puede superar 128 caracteres.")]
     public string NuevaContrasena { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Confirma la nueva contraseña.")]

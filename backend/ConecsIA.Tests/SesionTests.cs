@@ -12,8 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ConecsIA.Tests;
 
 /// <summary>
-/// Sesión renovable («Recordarme»), aplicación de permisos de perfil al iniciar y al renovar sesión,
-/// y recuperación de contraseña por correo.
+/// Sesión renovable («Recordarme») y aplicación de permisos de perfil al iniciar y al renovar sesión.
+/// La recuperación de contraseña está en <see cref="RecuperacionContrasenaTests"/>.
 /// </summary>
 public sealed class SesionTests(ApiFactory api) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
@@ -162,89 +162,5 @@ public sealed class SesionTests(ApiFactory api) : IClassFixture<ApiFactory>, IAs
         // …y el token renovado también.
         var renovado = await TokenAsync(await cliente.SendAsync(Renovar()));
         Assert.Equal(["dashboard"], await MisModulosAsync(cliente, renovado));
-    }
-
-    // ---------- Recuperación de contraseña ----------
-
-    private sealed class CorreoFalso : IEnviadorCorreo
-    {
-        public List<(string Destinatario, string Texto)> Enviados { get; } = [];
-        public bool Configurado => true;
-
-        public Task EnviarAsync(string destinatario, string asunto, string cuerpoTexto, string cuerpoHtml, CancellationToken cancellationToken = default)
-        {
-            Enviados.Add((destinatario, cuerpoTexto));
-            return Task.CompletedTask;
-        }
-    }
-
-    private (HttpClient Cliente, CorreoFalso Correo) ClienteConCorreo()
-    {
-        var correo = new CorreoFalso();
-        var cliente = api.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEnviadorCorreo>(correo))).CreateClient();
-        return (cliente, correo);
-    }
-
-    private static string TokenDelEnlace(string texto) => Uri.UnescapeDataString(Regex.Match(texto, "#token=([A-Za-z0-9_%-]+)").Groups[1].Value);
-
-    [Fact]
-    public async Task Recuperar_sin_correo_configurado_responde_503_sin_simular_el_envio()
-    {
-        var respuesta = await api.CreateClient().PostAsJsonAsync("/api/auth/recuperar-contrasena", new { correo = Correo("admin") });
-
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, respuesta.StatusCode);
-        Assert.Equal(0, await api.ScalarAsync<int>(
-            "SELECT count(*)::int FROM recuperacion_contrasena r JOIN usuario u ON u.id_usuario = r.id_usuario WHERE u.correo = @p0", Correo("admin")));
-    }
-
-    [Fact]
-    public async Task Recuperar_responde_igual_exista_o_no_la_cuenta()
-    {
-        var (cliente, correo) = ClienteConCorreo();
-
-        var existente = await cliente.PostAsJsonAsync("/api/auth/recuperar-contrasena", new { correo = Correo("admin") });
-        var inexistente = await cliente.PostAsJsonAsync("/api/auth/recuperar-contrasena", new { correo = Correo("nadie") });
-
-        Assert.Equal(HttpStatusCode.Accepted, existente.StatusCode);
-        Assert.Equal(HttpStatusCode.Accepted, inexistente.StatusCode);
-        Assert.Equal(await existente.Content.ReadAsStringAsync(), await inexistente.Content.ReadAsStringAsync());
-        Assert.Single(correo.Enviados);
-    }
-
-    [Fact]
-    public async Task Restablecer_cambia_la_contrasena_una_sola_vez_y_cierra_las_sesiones()
-    {
-        await api.CrearUsuarioAsync(Correo("olvido"), _org, _rolOperador);
-        var (cliente, correo) = ClienteConCorreo();
-        await LoginAsync(cliente, Correo("olvido"), recordarme: true);
-
-        await cliente.PostAsJsonAsync("/api/auth/recuperar-contrasena", new { correo = Correo("olvido") });
-        var token = TokenDelEnlace(correo.Enviados.Single().Texto);
-        Assert.Equal(0, await api.ScalarAsync<int>("SELECT count(*)::int FROM recuperacion_contrasena WHERE token_hash = @p0", token));
-
-        var debil = await cliente.PostAsJsonAsync("/api/auth/restablecer-contrasena", new { token, nuevaContrasena = "solominusculas", confirmacionContrasena = "solominusculas" });
-        Assert.Equal(HttpStatusCode.BadRequest, debil.StatusCode);
-        var distinta = await cliente.PostAsJsonAsync("/api/auth/restablecer-contrasena", new { token, nuevaContrasena = "Nueva-Clave-123", confirmacionContrasena = "Otra-Clave-123" });
-        Assert.Equal(HttpStatusCode.BadRequest, distinta.StatusCode);
-
-        var ok = await cliente.PostAsJsonAsync("/api/auth/restablecer-contrasena", new { token, nuevaContrasena = "Nueva-Clave-123", confirmacionContrasena = "Nueva-Clave-123" });
-        Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
-
-        var reutilizado = await cliente.PostAsJsonAsync("/api/auth/restablecer-contrasena", new { token, nuevaContrasena = "Otra-Clave-456", confirmacionContrasena = "Otra-Clave-456" });
-        Assert.Equal(HttpStatusCode.BadRequest, reutilizado.StatusCode);
-
-        // La sesión «Recordarme» abierta antes del cambio ya no se renueva.
-        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.SendAsync(Renovar())).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(api.CreateClient(), Correo("olvido"), false)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(api.CreateClient(), Correo("olvido"), false, "Nueva-Clave-123")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Restablecer_con_token_desconocido_falla()
-    {
-        var respuesta = await api.CreateClient().PostAsJsonAsync("/api/auth/restablecer-contrasena",
-            new { token = "token-inexistente", nuevaContrasena = "Nueva-Clave-123", confirmacionContrasena = "Nueva-Clave-123" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
     }
 }

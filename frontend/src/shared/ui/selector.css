@@ -2,7 +2,7 @@
 .sel { position: relative; width: min(100%, 24rem); }
 .sel-boton {
   display: flex; align-items: center; gap: 0.55rem; width: 100%; min-height: 2.75rem; padding: 0 0.75rem 0 0.85rem;
-  border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm); background: #fbfbfd;
+  border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm); background: var(--ui-superficie-2);
   color: var(--ui-texto); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer;
   transition: border-color 160ms ease, box-shadow 200ms ease, background-color 160ms ease;
 }
@@ -56,10 +56,10 @@
 
 .sel-oscuro { width: auto; min-width: 13rem; }
 .sel-oscuro .sel-boton { border-color: var(--ui-noche-borde); background: rgb(255 255 255 / 0.06); color: var(--ui-noche-texto); }
-.sel-oscuro .sel-icono { color: #a59bff; }
+.sel-oscuro .sel-icono { color: var(--ui-violeta-claro); }
 .sel-oscuro .sel-chevron { stroke: var(--ui-noche-tenue); }
-.sel-oscuro .sel-boton:focus-visible, .sel-oscuro[data-abierto] .sel-boton { border-color: #a59bff; background: rgb(255 255 255 / 0.1); }
-.sel-oscuro[data-abierto] .sel-chevron { stroke: #a59bff; }
+.sel-oscuro .sel-boton:focus-visible, .sel-oscuro[data-abierto] .sel-boton { border-color: var(--ui-violeta-claro); background: rgb(255 255 255 / 0.1); }
+.sel-oscuro[data-abierto] .sel-chevron { stroke: var(--ui-violeta-claro); }
 
 @media (max-width: 560px) {
   .sel-shell { max-width: 50vw; }
@@ -77,7 +77,7 @@
 .sel-panel .sel-lista { position: static; max-height: 14rem; padding: 0.3rem 0 0; border: 0; box-shadow: none; animation: none; }
 .sel-buscar {
   width: 100%; min-height: 2.4rem; padding: 0 0.7rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm);
-  background: #fbfbfd; color: var(--ui-texto); font: inherit; font-size: 0.875rem; outline: 0;
+  background: var(--ui-superficie-2); color: var(--ui-texto); font: inherit; font-size: 0.875rem; outline: 0;
 }
 .sel-buscar:focus { border-color: var(--ui-violeta-2); box-shadow: var(--ui-foco); }
 .sel-sin-resultados { padding: 0.7rem; color: var(--ui-texto-3); font-size: 0.85rem; text-align: center; }

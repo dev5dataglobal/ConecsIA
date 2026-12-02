@@ -769,3 +769,16 @@ Solo se agregan entradas al final. Formato: `## [AAAA-MM-DD] tipo | título`.
 ## [2026-12-01] implementacion | Docker reconstruido con la migración del correo de acceso
 - `docker compose up -d --build` terminó bien: la base de Docker tiene `CorreoQrCarnet` (tablas `notificacion_acceso`, `validacion_acceso` y `marca_organizacion`), el proceso del outbox está consultando y `GET /api/publico/carnet/x` responde 200. Respaldo previo: `respaldo-antes-correo-qr.dump` en la carpeta temporal de la sesión (no versionado).
 - Pendiente del usuario: pulsar «Reenviar correo de acceso» en el acceso de Alejandro Prueba y confirmar en Mailpit (http://localhost:8025) que llega; los cambios de pantalla (tipos de dispositivo y aprobación general) no se verificaron en navegador.
+
+## [2026-12-01] implementacion | Recuperación de contraseña («¿Olvidaste tu contraseña?») completada
+- Diagnóstico: ya existían la tabla `recuperacion_contrasena`, los endpoints de solicitar y restablecer y las pantallas (ADR-025). Brechas cerradas: estado de la solicitud, validación del enlace al cargar con mensajes por motivo (`code`), correo con plantilla Scriban enviado en segundo plano (evita enumerar cuentas por tiempo), límite por cuenta y límites por IP configurables, HTTPS obligatorio fuera de Development, indicadores de política y pantalla de confirmación.
+- Migración `EstadoRecuperacionContrasena` generada (columnas `estado` y `anulada_en`, CHECK e índice `(id_usuario, creado_en)`); **no aplicada** a `conecsia` ni a Docker. Configuración nueva en `Sesion` (appsettings y docker-compose).
+- Verificado: backend 25/25 (`RecuperacionContrasenaTests` + `SesionTests`); suite completa 153/154 (falla `CorreoQrCarnetTests.Revocar_…`, ajena a este cambio y ejecutada justo después de la medianoche UTC: posible dependencia de la hora, sin confirmar); vitest de sesión 12/12; `tsc -b` limpio. Sin probar: SMTP real ni navegador.
+- Páginas: [[Recuperación de contraseña]] (nueva), [[ADR-025 Sesión renovable y recuperación de contraseña]], [[Registro de ADR]], [[Decisiones pendientes]] (D-64), [[Estado de implementación]], `index.md`; `db.md` (tabla `RECUPERACION_CONTRASENA`).
+- Pendientes: decidir D-64 y D-30, aplicar la migración con respaldo y probar con SMTP real.
+
+## [2026-12-01] implementacion | Rediseño global de UI/UX con Design System centralizado
+- Nuevo `frontend/src/styles/tokens.css` como fuente única de paleta/tokens; `administracion.css` reescrito como base compartida (banner, pestañas, botones con estado *loading*, tablas, insignias); lateral morado con grupos plegables; `Cabecera`/`Marco` con icono y migas; ~60 colores duros reemplazados por tokens en los CSS de módulos.
+- Verificado: `tsc -b` limpio, vitest 79/80 (1 timeout por carga, aislado 7/7), navegador en 1440 y 375 px con datos simulados (arnés temporal ya eliminado). Sin probar con la API real.
+- Páginas: [[Sistema visual]] (sección «Rediseño global 2026-12-01»).
+- Pendientes: campana de notificaciones (sin backend), logo/mascota, KPI de Control de accesos (sin endpoint), migrar login/presentación, revisión visual de Personas/Dashboard/Carnet.

@@ -2656,9 +2656,21 @@ namespace Infrastructure.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdRecuperacionContrasena"));
 
+                    b.Property<DateTime?>("AnuladaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anulada_en");
+
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pendiente")
+                        .HasColumnName("estado");
 
                     b.Property<DateTime>("ExpiraEn")
                         .HasColumnType("timestamp with time zone")
@@ -2680,12 +2692,15 @@ namespace Infrastructure.Data.Migrations
 
                     b.HasKey("IdRecuperacionContrasena");
 
-                    b.HasIndex("IdUsuario");
-
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
-                    b.ToTable("recuperacion_contrasena", "public");
+                    b.HasIndex("IdUsuario", "CreadoEn");
+
+                    b.ToTable("recuperacion_contrasena", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_recuperacion_contrasena_estado", "estado IN ('Pendiente', 'Utilizada', 'Anulada')");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.RestriccionAcceso", b =>
