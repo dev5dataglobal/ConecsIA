@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { ApiError } from '../../shared/api/problemDetails'
 import { mensajeError } from '../administracion/utilidades'
 import { DIAS, type EstadoAcceso, type Franja, type RegistroAcceso, type VigenciaAcceso } from './apiControlAccesos'
@@ -55,4 +56,14 @@ export function condiciones(a: Pick<RegistroAcceso, 'modalidad' | 'fechaInicio' 
     default:
       return `Desde ${fecha(a.fechaInicio)}, sin fecha final${horario || ' · cualquier hora'}`
   }
+}
+
+/** Instante actual que se renueva cada `ms` (para mostrar «hace cuánto» sin volver a consultar). */
+export function useAhora(ms = 30_000) {
+  const [ahora, setAhora] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(Date.now()), ms)
+    return () => window.clearInterval(id)
+  }, [ms])
+  return ahora
 }

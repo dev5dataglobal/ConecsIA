@@ -52,7 +52,7 @@ export function PerfilesSeccion({ pestanas }: SeccionProps) {
   return (
     <Marco
       titulo="Perfiles"
-      descripcion="Perfiles de acceso de la organización activa y sus permisos por módulo."
+      descripcion="Perfiles de acceso de la organización activa y sus permisos por módulo"
       pestanas={pestanas}
       accion={acciones.anadir && <BotonNuevo texto="Nuevo perfil" onClick={() => setFormulario('nuevo')} />}
     >

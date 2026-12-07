@@ -7,6 +7,7 @@ import { consultarOrganizaciones } from '../../features/administracion/apiAdmini
 import { esAdministradorGeneral, leerCorreo, leerOrganizacion, leerOrganizacionSeleccionada, seleccionarOrganizacion } from '../../features/sesion/sesion'
 import { PerfilModal } from '../../features/usuario/PerfilModal'
 import { Icono } from '../../shared/ui/Icono'
+import { LogoConecsia } from '../../shared/ui/Marca'
 import { Selector } from '../../shared/ui/Selector'
 import type { ContextoShell } from './contextoShell'
 import { construirNavegacion } from './navegacion'
@@ -96,10 +97,9 @@ export function AppShell() {
       </a>
 
       <aside className="sh-lateral" aria-label="Menú lateral">
-        <div className="sh-lateral-fondo" aria-hidden="true" />
         <div className="sh-marca">
           <span className="sh-marca-icono" aria-hidden="true">
-            <Icono nombre="autorizaciones" />
+            <LogoConecsia />
           </span>
           <span className="sh-marca-texto">
             <strong>ConecsIA</strong>
@@ -114,17 +114,19 @@ export function AppShell() {
           {modulos.isLoading && <div className="sh-nav-cargando" aria-label="Cargando menú"><span /><span /><span /></div>}
           {modulos.isError && <p className="sh-nav-error">No se pudo cargar el menú.</p>}
           {grupos.map((grupo) => (
-            <div key={grupo.titulo} className="sh-grupo" data-cerrado={gruposCerrados.has(grupo.titulo) || undefined}>
-              <button
+            <div key={grupo.titulo} className="sh-grupo" data-plano={grupo.titulo === 'General' || undefined} data-cerrado={gruposCerrados.has(grupo.titulo) || undefined}>
+              {/* «General» (Inicio) va sin encabezado plegable: sus ítems se muestran directos, como en la referencia. */}
+              {grupo.titulo !== 'General' && <button
                 type="button"
                 className="sh-grupo-titulo"
                 aria-expanded={!gruposCerrados.has(grupo.titulo)}
                 aria-controls={`sh-grupo-${grupo.titulo}`}
                 onClick={() => alternarGrupo(grupo.titulo)}
               >
+                <Icono nombre={grupo.icono} className="sh-item-icono" />
                 <span>{grupo.titulo}</span>
                 <Icono nombre="chevron" className="sh-grupo-chevron" />
-              </button>
+              </button>}
               <ul id={`sh-grupo-${grupo.titulo}`}>
                 {grupo.items.map((item) => (
                   <li key={item.codigo}>
@@ -178,6 +180,8 @@ export function AppShell() {
           </button>
           <span className="sh-barra-marca">ConecsIA</span>
           {esAdministradorGeneral() && <SelectorOrganizacion />}
+
+          <Notificaciones />
 
           <div className="sh-usuario" ref={menuUsuarioRef}>
             <button
@@ -244,6 +248,52 @@ export function AppShell() {
             </div>
           </section>
         </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Centro de notificaciones. Aún no hay backend de notificaciones (pendiente; ver wiki «Sistema visual»): el panel
+ * muestra un estado vacío honesto, sin contadores ni avisos simulados. Cuando exista el servicio, la lista
+ * y el indicador de no leídas se alimentan desde aquí.
+ */
+function Notificaciones() {
+  const [abierto, setAbierto] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (event: MouseEvent) => { if (raiz.current && !raiz.current.contains(event.target as Node)) setAbierto(false) }
+    const tecla = (event: KeyboardEvent) => { if (event.key === 'Escape') setAbierto(false) }
+    document.addEventListener('mousedown', fuera)
+    document.addEventListener('keydown', tecla)
+    return () => {
+      document.removeEventListener('mousedown', fuera)
+      document.removeEventListener('keydown', tecla)
+    }
+  }, [abierto])
+  return (
+    <div className="sh-notificaciones" ref={raiz}>
+      <button
+        type="button"
+        className="sh-boton-icono sh-campana"
+        aria-label="Notificaciones"
+        title="Notificaciones"
+        aria-haspopup="dialog"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+      >
+        <Icono nombre="campana" />
+      </button>
+      {abierto && (
+        <section className="sh-panel" role="dialog" aria-label="Notificaciones">
+          <header>Notificaciones</header>
+          <div className="sh-panel-vacio">
+            <span aria-hidden="true"><Icono nombre="campana" /></span>
+            <strong>Estás al día</strong>
+            <p>Aquí verás los avisos de aprobaciones y accesos cuando el servicio de notificaciones esté disponible.</p>
+          </div>
+        </section>
       )}
     </div>
   )

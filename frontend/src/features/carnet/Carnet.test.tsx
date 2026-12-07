@@ -164,12 +164,18 @@ describe('Validación operativa', () => {
   })
   const OPCIONES = { categorias: [], sedes: [], areas: [], anfitriones: [], puntosAcceso: [{ id: 9, idSede: 1, nombre: 'Portería', modoAcceso: 'Ambos' }], permitePermanente: false, fueraDeHorario: 'Bloquear' }
 
-  function simular(validaciones: ValidacionQr[], movimientos: { url: string; init?: RequestInit }[]) {
+  const DENTRO = {
+    idPermanencia: 77, idAutorizacion: 40, idPersona: 3, persona: 'Ana Pérez', documentoPersona: '12345678', categoria: 'Visitante', idSede: 1, sede: 'Sede Norte',
+    area: '301', anfitrion: null, puntoEntrada: 'Portería', entradaEn: '2026-11-25T15:00:00Z', segundosDentro: 60, zonaHoraria: 'America/Bogota', objetosDentro: [],
+  }
+
+  function simular(validaciones: ValidacionQr[], movimientos: { url: string; init?: RequestInit }[], presencia: unknown[] = []) {
     let n = 0
     return vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada, init) => {
       const url = String(entrada)
-      if (url.includes('/api/app-modulos/mios')) return respuestaJson([moduloConAcciones('control_accesos', { consultar: true, anadir: true, editar: true })])
+      if (url.includes('/api/app-modulos/mios')) return respuestaJson([moduloConAcciones('registro', { consultar: true, anadir: true, editar: true })])
       if (url.includes('/api/accesos/opciones')) return respuestaJson(OPCIONES)
+      if (url.includes('/api/accesos/presencia')) return respuestaJson(presencia)
       if (url.includes('/api/accesos/validar-qr')) return respuestaJson(validaciones[Math.min(n++, validaciones.length - 1)])
       if (url.includes('/entrada') || url.includes('/salida')) { movimientos.push({ url, init }); return respuestaJson({ idAutorizacion: 40, idVisita: 1, idMovimiento: 9, idPermanencia: 77, tipoMovimiento: 'Entrada', ocurridoEn: '2026-11-25T15:00:00Z', alertas: [], objetosDentro: [] }) }
       return respuestaJson({})
@@ -179,7 +185,7 @@ describe('Validación operativa', () => {
   it('escanea, muestra ACTIVO y registra la entrada con Idempotency-Key', async () => {
     const movimientos: { url: string; init?: RequestInit }[] = []
     const fetch = simular([VALIDACION(false), VALIDACION(true)], movimientos)
-    renderApp('/control-accesos/validar')
+    renderApp('/registro')
 
     await userEvent.type(await screen.findByLabelText('Código leído por un lector o pegado'), 'tok.abc{Enter}')
     const resultado = await screen.findByRole('region', { name: 'Resultado de la validación' })
@@ -192,14 +198,43 @@ describe('Validación operativa', () => {
     expect(movimientos[0]!.url).toContain('/api/accesos/40/entrada')
     expect(new Headers(movimientos[0]!.init!.headers).get('Idempotency-Key')).toBeTruthy()
     // Tras registrar se vuelve a validar: la persona figura dentro y se habilita la salida.
-    expect(await screen.findByText('La persona está dentro de la instalación.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Registrar salida' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Registrar entrada' })).toBeDisabled()
+    expect(await screen.findByText('La persona está dentro de la instalación')).toBeInTheDocument()
+    expect(screen.getByText(/Entrada registrada a las/)).toBeInTheDocument()
+    // La acción principal pasa a ser la salida (una sola acción según el estado).
+    expect(within(resultado).getByRole('button', { name: 'Registrar salida' })).toBeEnabled()
+    expect(within(resultado).queryByRole('button', { name: 'Registrar entrada' })).not.toBeInTheDocument()
+  })
+
+  it('Registro ya no lista a quienes están dentro: está en la sección Ingresos (ADR-036)', async () => {
+    simular([VALIDACION(false)], [], [DENTRO])
+    renderApp('/registro')
+
+    const secciones = await screen.findByRole('navigation', { name: 'Secciones de registro' })
+    expect(within(secciones).getByRole('link', { name: /Registro/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(secciones).getByRole('link', { name: /Ingresos/ })).toHaveAttribute('href', '/registro/ingresos')
+    expect(within(secciones).queryByRole('link', { name: /Personas/ })).not.toBeInTheDocument()
+    expect(await screen.findByLabelText('Código leído por un lector o pegado')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Personas dentro' })).not.toBeInTheDocument()
+  })
+
+  it('Ingresos: registra la salida desde la lista de personas dentro', async () => {
+    const movimientos: { url: string; init?: RequestInit }[] = []
+    simular([VALIDACION(false)], movimientos, [DENTRO])
+    renderApp('/registro/ingresos')
+
+    expect(await screen.findByRole('link', { name: /Ingresos/ })).toHaveAttribute('aria-current', 'page')
+    const lista = await screen.findByRole('region', { name: 'Personas dentro' })
+    expect(await within(lista).findByText('Ana Pérez')).toBeInTheDocument()
+    await userEvent.click(within(lista).getByRole('button', { name: 'Registrar salida' }))
+    await userEvent.click(within(lista).getByRole('button', { name: 'Confirmar salida' }))
+    await waitFor(() => expect(movimientos).toHaveLength(1))
+    expect(movimientos[0]!.url).toContain('/api/accesos/permanencias/77/salida')
+    expect(new Headers(movimientos[0]!.init!.headers).get('Idempotency-Key')).toBeTruthy()
   })
 
   it('con el acceso INACTIVO no permite registrar la entrada', async () => {
     simular([VALIDACION(false, INACTIVO('Vencido', 'El acceso ya venció.'))], [])
-    renderApp('/control-accesos/validar')
+    renderApp('/registro')
 
     await userEvent.type(await screen.findByLabelText('Código leído por un lector o pegado'), 'viejo{Enter}')
     const resultado = await screen.findByRole('region', { name: 'Resultado de la validación' })
@@ -207,11 +242,21 @@ describe('Validación operativa', () => {
     expect(within(resultado).getByRole('button', { name: 'Registrar entrada' })).toBeDisabled()
   })
 
+  it('sin Consultar no ofrece la pestaña Ingresos ni deja ver la lista', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) =>
+      String(entrada).includes('/api/app-modulos/mios') ? respuestaJson([moduloConAcciones('registro', { anadir: true })]) : respuestaJson({}))
+    renderApp('/registro/ingresos')
+    expect(await screen.findByText(/no tiene permiso para consultar quién está dentro/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Ingresos/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Personas dentro' })).not.toBeInTheDocument()
+  })
+
   it('sin permiso para añadir no ofrece el lector', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) =>
-      String(entrada).includes('/api/app-modulos/mios') ? respuestaJson([moduloConAcciones('control_accesos', { consultar: true })]) : respuestaJson({}))
-    renderApp('/control-accesos/validar')
-    expect(await screen.findByText(/no puede validar códigos QR/)).toBeInTheDocument()
+      String(entrada).includes('/api/app-modulos/mios') ? respuestaJson([moduloConAcciones('registro', { consultar: true })])
+        : String(entrada).includes('/api/accesos/presencia') ? respuestaJson([]) : respuestaJson({}))
+    renderApp('/registro')
+    expect(await screen.findByText(/no puede escanear códigos/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Código leído por un lector o pegado')).not.toBeInTheDocument()
   })
 })

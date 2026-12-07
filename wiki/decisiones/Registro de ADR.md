@@ -43,6 +43,12 @@ Decisiones técnicas extraídas de las decisiones implícitas del [[PRD v0.1]] (
 | [[ADR-029 Registro de acceso unificado]] | dominio | **Implementado 2026-11-04** (solicitud del usuario; D-49 aprobada) | D-50..D-55 |
 | [[ADR-030 Movimientos de vehículos y dispositivos]] | dominio | **Implementado 2026-11-11** (solicitud del usuario; diseño del agente por revisar) | D-10, D-54, D-57 |
 | [[ADR-031 Correo de acceso con QR firmado y outbox]] | seguridad | **Implementado 2026-11-25** (solicitud del usuario; concreta ADR-010 y ADR-012, aún en Propuesta) | D-58..D-62 |
+| [[ADR-032 Marca por sede con herencia campo a campo]] | dominio | **Implementado 2026-12-02** (solicitud del usuario; diseño del agente por revisar) | D-68 |
+| [[ADR-033 Navegación por secciones de Registro y Administración]] | frontend | **Implementado 2026-12-02**; puntos 1-2 reemplazados por ADR-036 | D-70 |
+| [[ADR-034 Reporte PDF del historial de accesos]] | backend/frontend | **Implementado 2026-12-02** (solicitud del usuario; contradice en parte ADR-016, en Propuesta) | D-15, D-55, D-71 |
+| [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]] | dominio | **Implementado 2026-12-02** (solicitud del usuario; diseño del agente por revisar) | D-73..D-76 |
+| [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]] | frontend | **Implementado 2026-12-03** (solicitud del usuario) | D-70 |
+| [[ADR-037 Preautorizaciones e invitaciones]] | dominio | **Implementado 2026-12-07** (solicitud del usuario RF-12; diseño del agente por revisar) | D-77..D-83 |
 
 ## Origen de cada propuesta
 - **Propuesta explícita del PRD:** ADR-001, 002, 003, 004, 007, 008, 009, 010, 011, 012, 013, 014, 019 (el PRD ya las enuncia; aquí se concretan).

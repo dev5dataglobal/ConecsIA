@@ -19,9 +19,9 @@ export function ProblemDetailsAlert({ problem }: { problem: ProblemDetails }) {
   return (
     <div
       role="alert"
-      className="rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+      className="rounded-[var(--ui-radio-sm)] border border-[var(--ui-rojo-tenue)] bg-[var(--ui-rojo-tenue)] px-4 py-3 text-sm leading-normal text-[var(--ui-rojo-texto)]"
     >
-      <p className="font-semibold">
+      <p className="font-medium">
         {esErrorServidor && problem.status !== 0 ? t('error.titulo') : titulo}
       </p>
       {!esErrorServidor && problem.detail && <p className="mt-1">{problem.detail}</p>}
@@ -29,7 +29,7 @@ export function ProblemDetailsAlert({ problem }: { problem: ProblemDetails }) {
       {tieneCampos && <p className="mt-1">{t('error.revisarCampos')}</p>}
       {problem.status === 0 && <p className="mt-1">{t('error.sinConexion')}</p>}
       {mostrarReferencia && (
-        <p className="mt-2 font-mono text-xs text-red-800">
+        <p className="ui-sello mt-2">
           {t('error.referencia', { traceId: problem.traceId ?? '' })}
         </p>
       )}

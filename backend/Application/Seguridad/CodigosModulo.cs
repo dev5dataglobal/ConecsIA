@@ -5,6 +5,8 @@ public static class CodigosModulo
 {
     public const string Dashboard = "dashboard";
     public const string ControlAccesos = "control_accesos";
+    /// <summary>Registro operativo en portería: escanear el QR, registrar entrada y salida y ver quién está dentro.</summary>
+    public const string Registro = "registro";
     public const string Visitas = "visitas";
     public const string Autorizaciones = "autorizaciones";
     public const string Personas = "personas";

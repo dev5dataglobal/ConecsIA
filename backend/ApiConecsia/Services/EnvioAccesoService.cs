@@ -3,8 +3,6 @@ using ConecsIA.Application.Interfaces;
 using ConecsIA.Domain.Entities;
 using ConecsIA.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using ApiConecsia.Helpers;
 using static ApiConecsia.Services.NotificadorAcceso;
 
 namespace ApiConecsia.Services;
@@ -15,14 +13,16 @@ namespace ApiConecsia.Services;
 /// el procesador reintenta con backoff. Cambia el estado de la notificación pero no guarda: guarda quien llama (así el token
 /// nuevo solo queda persistido si el correo se envió).
 /// </summary>
-public sealed class EnvioAccesoService(
+public sealed partial class EnvioAccesoService(
     ConecsiaDbContext db, CarnetService carnets, MarcaService marcas, CredencialesQrService credenciales, IEnviadorCorreo correo,
-    AlmacenamientoArchivos archivos, IOptions<SesionOptions> sesion)
+    AlmacenamientoArchivos archivos, EnlacesPublicos enlaces, InvitacionesService invitaciones)
 {
     private const int MaximoLogoBytes = 2 * 1024 * 1024;
 
     public async Task EnviarAsync(NotificacionAcceso notificacion, CancellationToken ct)
     {
+        // RF-12: invitaciones y sus avisos usan su propia plantilla (misma cola, reintentos y marca).
+        if (ReglasInvitacion.EsTipoInvitacion(notificacion.Tipo)) { await EnviarInvitacionAsync(notificacion, ct); return; }
         var org = notificacion.IdOrganizacion;
         var registro = await db.Autorizaciones.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.IdOrganizacion == org && x.IdAutorizacion == notificacion.IdAutorizacion, ct);
@@ -31,7 +31,8 @@ public sealed class EnvioAccesoService(
         if (!aviso && registro.Estado != ReglasAcceso.Aprobada) { Omitir(notificacion, "El acceso ya no está aprobado: no se envió el código QR."); return; }
         if (string.IsNullOrWhiteSpace(notificacion.Destino)) { Omitir(notificacion, "La persona no tiene un correo válido registrado."); return; }
 
-        var marca = await marcas.ResolverAsync(org, ct);
+        // Marca de la sede del acceso: su personalización, si existe, prevalece sobre la configuración general.
+        var marca = await marcas.ResolverAsync(org, registro.IdSede, ct);
         var resultado = await carnets.ConstruirAsync(registro, marca, ct);
         var carnet = resultado.Carnet;
         if (carnet.Nombre is null) { Omitir(notificacion, "La persona del acceso está inactiva."); return; }
@@ -44,24 +45,14 @@ public sealed class EnvioAccesoService(
         var asunto = (string)modelo["asunto"]!;
 
         var imagenes = new List<ImagenInline>();
-        if (marca.IdArchivoLogo is Guid idLogo && await archivos.AbrirAsync(idLogo, ct) is { } logo)
-        {
-            await using var flujo = logo.Contenido;
-            if (logo.Archivo.TamanoBytes <= MaximoLogoBytes)
-            {
-                using var memoria = new MemoryStream();
-                await flujo.CopyToAsync(memoria, ct);
-                imagenes.Add(new ImagenInline("logo", memoria.ToArray(), logo.Archivo.TipoContenido));
-                modelo["tiene_logo"] = true;
-            }
-        }
+        await AgregarLogoAsync(marca, imagenes, modelo, ct);
 
         if (!aviso)
         {
-            var baseUrl = sesion.Value.UrlFrontend.TrimEnd('/');
-            if (baseUrl.Length == 0) throw new InvalidOperationException("Sesion:UrlFrontend no está configurada: no se puede armar el enlace del carnet.");
+            // La dirección base sale de la configuración del entorno (Sesion:UrlFrontend); sin ella el correo no sale y se reintenta.
+            if (enlaces.UrlBase is null) throw new InvalidOperationException("Sesion:UrlFrontend no está configurada: no se puede armar el enlace del carnet.");
             var token = await credenciales.EmitirAsync(org, registro.IdAutorizacion, ct);
-            var enlace = $"{baseUrl}/acceso/v/{token}";
+            var enlace = enlaces.Carnet(token);
             modelo["enlace"] = enlace;
             imagenes.Add(new ImagenInline("qr", GeneradorQr.Png(enlace), "image/png"));
         }
@@ -103,6 +94,24 @@ public sealed class EnvioAccesoService(
             ["pie"] = marca.PiePagina is { Length: > 0 } p ? p : $"{marca.Nombre} · Control de accesos con ConecsIA",
             ["enlace"] = null,
         };
+    }
+
+    /// <summary>Logo de la marca como imagen inline (CID «logo») si existe y no supera el tamaño máximo.</summary>
+    private async Task AgregarLogoAsync(MarcaResuelta marca, List<ImagenInline> imagenes, Dictionary<string, object?> modelo, CancellationToken ct)
+    {
+        if (marca.IdArchivoLogo is not Guid idLogo || await archivos.AbrirAsync(idLogo, ct) is not { } logo) return;
+        await using var flujo = logo.Contenido;
+        if (logo.Archivo.TamanoBytes > MaximoLogoBytes) return;
+        using var memoria = new MemoryStream();
+        await flujo.CopyToAsync(memoria, ct);
+        imagenes.Add(new ImagenInline("logo", memoria.ToArray(), logo.Archivo.TipoContenido));
+        modelo["tiene_logo"] = true;
+    }
+
+    private async Task<string> ContactoAsync(int org, CancellationToken ct)
+    {
+        var organizacion = await db.Organizaciones.AsNoTracking().Where(x => x.IdOrganizacion == org).Select(x => new { x.Correo, x.Telefono }).SingleAsync(ct);
+        return string.Join(" · ", new[] { organizacion.Correo, organizacion.Telefono }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
     /// <summary>Motivo definitivo por el que no corresponde enviar: la notificación queda Fallida y el mensaje no se reintenta.</summary>

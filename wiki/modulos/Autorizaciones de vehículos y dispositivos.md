@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
 relacionados: [HU-047, HU-049, RF-16, RF-17, CA-01, CA-20, CA-23, CA-24, ADR-026, ADR-014, D-10, D-17, D-31, D-32, D-33]
-actualizado: 2026-11-11
+actualizado: 2026-12-02
 tags: [conecsia, modulo, vehiculos, equipos, autorizaciones]
 ---
 
@@ -73,3 +73,6 @@ Reglas, estados, vigencia y concurrencia: ver [[ADR-026 Autorización de ingreso
 
 ## Movimientos en portería — 2026-11-11
 La decisión del objeto ahora se usa en portería: solo un objeto **Aprobado** y vigente registra entrada, y una revocación posterior no impide su salida. Detalle en [[ADR-030 Movimientos de vehículos y dispositivos]] y [[Control de accesos]]. Las tablas sin uso `movimiento_vehiculo` y `movimiento_dispositivo` se reemplazaron por `movimiento_objeto`.
+
+## Módulos Vehículos y Dispositivos — 2026-12-02
+Las solicitudes de objetos ahora también se gestionan desde [[Vehículos y Dispositivos]] (`/vehiculos`, `/dispositivos`), con el **mismo núcleo** del servidor que Control de accesos ([[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]]). Nuevo: reenvío de revocadas (`id_autorizacion_objeto_anterior`), índices únicos parciales contra duplicados y la validación de registro no vencido al agregar un objeto (D-76).

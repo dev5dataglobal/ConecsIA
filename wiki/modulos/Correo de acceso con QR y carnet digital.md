@@ -2,8 +2,8 @@
 tipo: modulo
 estado: implementado
 fuentes: [solicitud del usuario 2026-11-25, PRD v0.1]
-relacionados: [RF-15, RF-22, CA-08, CA-09, CA-17, HU-030, HU-031, HU-042, HU-043, ADR-031, D-58, D-59, D-60, D-61, D-62]
-actualizado: 2026-11-25
+relacionados: [RF-15, RF-22, CA-08, CA-09, CA-17, HU-030, HU-031, HU-042, HU-043, ADR-031, ADR-032, D-58, D-59, D-60, D-61, D-62, D-68]
+actualizado: 2026-12-02
 tags: [conecsia, modulo, qr, correo]
 ---
 
@@ -18,7 +18,7 @@ tags: [conecsia, modulo, qr, correo]
 3. El proceso de fondo (`ProcesadorOutbox`, cada 2 s) reclama el mensaje, **emite un token QR nuevo**, arma el correo (plantilla Scriban, marca de la organización, QR como imagen inline `cid:qr`, enlace «Ver mi carnet de acceso») y lo envía por `IEnviadorCorreo` (SMTP con MailKit).
 4. Éxito → notificación Enviado y token persistido. Fallo → reintento con backoff; tras 6 intentos queda Fallido con el último error.
 5. La persona abre el QR → `/acceso/v/{token}` → carnet público con **ACTIVO / INACTIVO**.
-6. En portería, **Control de accesos → Validar QR** escanea (cámara o lector físico), muestra el estado y permite **Registrar entrada / salida** con los endpoints existentes (idempotentes).
+6. En portería, **Gestión → [[Registro]]** (antes Control de accesos → Validar QR; movido el 2026-12-02) escanea (cámara o lector físico), muestra el estado y permite **Registrar entrada / salida** con los endpoints existentes (idempotentes).
 7. Revocar, cancelar, cambiar el horario o reenviar el correo revoca los QR anteriores: el carnet viejo muestra INACTIVO · Revocado de inmediato.
 
 ## Endpoints
@@ -26,11 +26,15 @@ tags: [conecsia, modulo, qr, correo]
 |---|---|---|
 | `GET /api/publico/carnet/{token}` | Anónimo, 30/min por IP, `no-store` | Carnet: estado, motivo, datos mínimos y hora de consulta |
 | `GET /api/publico/carnet/{token}/logo` · `/foto` | Anónimo | Imágenes del carnet (la foto solo con token activo y acceso aprobado) |
-| `POST /api/accesos/validar-qr` | Control de accesos·Añadir | Validación operativa: estado, motivo, datos, permanencia abierta y 5 últimos movimientos; audita el escaneo |
+| `POST /api/accesos/validar-qr` | Registro·Añadir (desde 2026-12-02; antes Control de accesos·Añadir) | Validación operativa: estado, motivo, datos, permanencia abierta y 5 últimos movimientos; audita el escaneo |
 | `POST /api/accesos/{id}/reenviar-correo` | Control de accesos·Editar | Revoca el QR anterior y encola uno nuevo; auditado (`ReenviarCorreoAcceso`) |
 | `GET /api/accesos/{id}/notificaciones` | Control de accesos·Consultar | Historial de envíos (estado, intentos, error) |
 | `GET/PUT /api/administracion/marca` | Organizaciones·Consultar/Editar | Marca de la organización activa |
 | `POST /api/administracion/marca/vista-previa` | Organizaciones·Editar | Correo y carnet con datos de muestra, sin guardar |
+| `GET /api/administracion/marca/sedes` | Organizaciones·Consultar (sedes del alcance) | Sedes y si tienen personalización (campos propios, logo propio) |
+| `GET/PUT/DELETE /api/administracion/marca/sedes/{idSede}` | Organizaciones·Consultar/Editar | Personalización de la sede (`null` = hereda), la general y la efectiva; `DELETE` la restablece |
+| `POST/DELETE /api/administracion/marca/sedes/{idSede}/logo` | Organizaciones·Editar | Logo propio de la sede (PNG/JPEG/WebP ≤ 2 MB) |
+| `POST /api/administracion/marca/sedes/{idSede}/vista-previa` | Organizaciones·Editar | Vista previa de la sede sin guardar |
 
 Los endpoints de movimientos son los de siempre: `POST /api/accesos/{id}/entrada` y `POST /api/accesos/permanencias/{id}/salida`, con `Idempotency-Key`.
 
@@ -53,6 +57,17 @@ Los endpoints de movimientos son los de siempre: `POST /api/accesos/{id}/entrada
 3. **Vista previa** muestra el carnet y el correo con datos de muestra; **Guardar** aplica desde el siguiente envío.
 4. Opción «si un acceso aprobado cambia o se revoca»: *Enviar QR nuevo y avisar* (por defecto) o *No notificar*.
 Sin configuración rige la marca de ConecsIA (`#0B5FFF` / `#0F172A`).
+
+## Configuración general y personalizada por sede (2026-12-02, Implementado)
+Decisión: [[ADR-032 Marca por sede con herencia campo a campo]]; preguntas en D-68.
+- **Herencia campo a campo:** ConecsIA → configuración general → personalización de la sede. La sede solo guarda lo que cambia; lo vacío hereda. Cambiar la general alcanza a todas las sedes en lo que no personalizaron; cambiar una sede no toca la general ni a las demás.
+- **Personalizable por sede:** nombre comercial, colores, logo, remitente (nombre y correo), bienvenida, instrucciones, pie y cómo se llama el destino. **Solo en la general:** idioma y avisos de cambios (D-60).
+- **Dónde se aplica:** correo de acceso y carnet (público y validación en portería) usan la marca de la **sede del acceso**; el logo público también.
+- **Interfaz:** Administración → Marca y correo → «Configuración general» o «Personalizar una sede». Cada campo muestra si es «Heredado» o «Propio de la sede»; «Restablecer a la general» borra la personalización (auditado).
+
+## Enlace «Ver mi carnet de acceso» (corrección 2026-12-02)
+- En el correo real el enlace es `{Sesion:UrlFrontend}/acceso/v/{token}`, armado por `EnlacesPublicos` con la dirección del entorno. En Docker: `URL_PUBLICA_FRONTEND` (por defecto `http://localhost:${WEB_HOST_PORT}`); en `dotnet run`: `appsettings.Development.json` (`http://localhost:5173`). Fuera de desarrollo debe ser el dominio con HTTPS.
+- En la **vista previa** el enlace usa la misma base con el token reservado `vista-previa` (nunca válido) y el clic muestra el carnet de muestra en el panel. Antes era `href="#"`: dentro del iframe se resolvía contra la app, que responde `X-Frame-Options: DENY` («127.0.0.1 rechazó la conexión»).
 
 ## Verificación
 - **Backend:** 29 pruebas nuevas en `CorreoQrCarnetTests`; suite completa **136/136** (aprobación → outbox → correo con QR inline y enlace; reintento con backoff sin bloquear la aprobación; persona sin correo; carnet y los 5 motivos de INACTIVO; revocar y reenviar invalidan el QR anterior; aislamiento entre organizaciones; auditoría de escaneos; marca y vista previa; firma, plantilla con escape de HTML y backoff).

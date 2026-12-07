@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Icono } from '../../shared/ui/Icono'
 import { extraerToken } from './apiCarnet'
 import './carnet.css'
 
 /**
  * Lector de QR para portería: cámara del dispositivo (html5-qrcode, se carga solo al activarla) o lector físico/teclado.
- * Un lector físico escribe el contenido del QR en el campo y envía Enter. Devuelve siempre el token (acepta la URL completa).
- * No decide nada: el servidor valida el token.
+ * Un lector físico escribe el contenido del QR en el campo y envía Enter: el campo toma el foco al abrir la pantalla.
+ * Devuelve siempre el token (acepta la URL completa). No decide nada: el servidor valida el token.
  */
 export function QrScanner({ onToken, deshabilitado = false }: { onToken: (token: string) => void; deshabilitado?: boolean }) {
   const idVisor = `qr-visor-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -32,7 +33,7 @@ export function QrScanner({ onToken, deshabilitado = false }: { onToken: (token:
       try {
         const { Html5Qrcode } = await import('html5-qrcode')
         const lector = new Html5Qrcode(idVisor)
-        await lector.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (texto) => emitir(texto), () => undefined)
+        await lector.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, (texto) => emitir(texto), () => undefined)
         detener = async () => { try { await lector.stop(); lector.clear() } catch { /* ya detenido */ } }
         if (!activo) await detener()
       } catch {
@@ -51,18 +52,29 @@ export function QrScanner({ onToken, deshabilitado = false }: { onToken: (token:
 
   return (
     <section className="vq-escaner" aria-label="Lector de código QR">
-      <div className="vq-acciones">
-        <button type="button" className={camara ? 'ad-boton-sec' : 'ad-boton'} disabled={deshabilitado}
-          onClick={() => { setError(null); setCamara((v) => !v) }}>
-          {camara ? 'Detener cámara' : 'Escanear con la cámara'}
-        </button>
+      <div className="vq-camara" data-activa={camara || undefined}>
+        <div id={idVisor} className="vq-visor" hidden={!camara} />
+        {!camara && (
+          <div className="vq-reposo">
+            <span className="vq-reposo-icono" aria-hidden="true"><Icono nombre="qr" /></span>
+            <strong>Cámara apagada</strong>
+            <small>Actívala para leer el QR del carnet desde el celular de la persona</small>
+          </div>
+        )}
+        {camara && <span className="vq-en-vivo" aria-hidden="true">En vivo</span>}
       </div>
-      <div id={idVisor} className="vq-visor" hidden={!camara} />
+      <button type="button" className={`vq-boton-camara ${camara ? 'ad-boton-sec' : 'ad-boton'}`} disabled={deshabilitado}
+        onClick={() => { setError(null); setCamara((v) => !v) }}>
+        <Icono nombre="camara" /> {camara ? 'Detener cámara' : 'Escanear con la cámara'}
+      </button>
       {error && <p className="ad-mensaje" role="alert">{error}</p>}
+      <div className="vq-separador" aria-hidden="true"><span>o con lector físico</span></div>
       <form className="vq-manual" onSubmit={enviarManual}>
-        <input type="text" value={manual} onChange={(e) => setManual(e.target.value)} disabled={deshabilitado} autoComplete="off" spellCheck={false}
-          aria-label="Código leído por un lector o pegado" placeholder="Lector físico: escanea aquí, o pega el código" />
-        <button type="submit" className="ad-boton-sec" disabled={deshabilitado || !manual.trim()}>Validar</button>
+        <span className="vq-manual-icono" aria-hidden="true"><Icono nombre="buscar" /></span>
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- el lector físico escribe donde esté el foco */}
+        <input type="text" value={manual} onChange={(e) => setManual(e.target.value)} disabled={deshabilitado} autoComplete="off" spellCheck={false} autoFocus
+          aria-label="Código leído por un lector o pegado" placeholder="Escanea aquí o pega el código" />
+        <button type="submit" className="ad-boton" disabled={deshabilitado || !manual.trim()}>Validar</button>
       </form>
     </section>
   )

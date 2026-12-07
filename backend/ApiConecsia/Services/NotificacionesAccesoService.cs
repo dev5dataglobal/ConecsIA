@@ -63,19 +63,32 @@ public sealed class NotificadorAcceso(ConecsiaDbContext db, MarcaService marcas,
     {
         var marca = await marcas.ResolverAsync(registro.IdOrganizacion, ct);
         if (tipo is Modificado or Revocado && marca.NotificarCambios == MarcaService.NotificarNinguno) return null;
+        // RF-12: el código QR solo sale cuando el visitante aceptó la invitación (la aceptación lo encola si el acceso ya está aprobado).
+        if (tipo is Aprobado or Reenvio or Modificado && !await InvitacionHabilitaAsync(registro, ct)) return null;
 
         var correo = await db.Personas.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.IdOrganizacion == registro.IdOrganizacion && x.IdPersona == registro.IdPersona).Select(x => x.Correo).SingleOrDefaultAsync(ct);
+        return await EncolarCorreoAsync(registro.IdOrganizacion, registro.IdAutorizacion, tipo, correo, null, idUsuarioSolicita, ct);
+    }
+
+    /// <summary>
+    /// Crea la notificación y su mensaje de outbox (misma transacción de quien llama). Sin correo válido la notificación queda
+    /// Fallida con el motivo y no se encola nada. <paramref name="rol"/>: destinatario (null = la persona del registro).
+    /// </summary>
+    public async Task<NotificacionAcceso> EncolarCorreoAsync(int idOrganizacion, int idAutorizacion, string tipo, string? correo, string? rol, int? idUsuarioSolicita, CancellationToken ct)
+    {
         var ahora = DateTime.UtcNow;
         var notificacion = new NotificacionAcceso
         {
-            IdOrganizacion = registro.IdOrganizacion, IdAutorizacion = registro.IdAutorizacion, Tipo = tipo, Destino = correo?.Trim(),
+            IdOrganizacion = idOrganizacion, IdAutorizacion = idAutorizacion, Tipo = tipo, Destino = correo?.Trim(), RolDestinatario = rol,
             IdUsuarioSolicita = idUsuarioSolicita, CreadoEn = ahora,
         };
         if (!CorreoValido(correo))
         {
             notificacion.Estado = "Fallido";
-            notificacion.UltimoError = "La persona no tiene un correo válido registrado.";
+            notificacion.UltimoError = rol is null or ReglasInvitacion.RolVisitante
+                ? "La persona no tiene un correo válido registrado."
+                : "El usuario destinatario no tiene un correo válido.";
             db.NotificacionesAcceso.Add(notificacion);
             return notificacion;
         }
@@ -84,10 +97,18 @@ public sealed class NotificadorAcceso(ConecsiaDbContext db, MarcaService marcas,
         await db.SaveChangesAsync(ct); // obtiene el id para el mensaje; la transacción abierta lo mantiene atómico
         db.Outbox.Add(new Outbox
         {
-            IdOrganizacion = registro.IdOrganizacion, Tipo = TipoOutbox, Estado = "Pendiente", DisponibleEn = ahora, CreadoEn = ahora,
+            IdOrganizacion = idOrganizacion, Tipo = TipoOutbox, Estado = "Pendiente", DisponibleEn = ahora, CreadoEn = ahora,
             Carga = JsonSerializer.Serialize(new CargaOutbox(notificacion.IdNotificacionAcceso)),
         });
         return notificacion;
+    }
+
+    /// <summary>Sin invitación (categoría sin RF-12 o registro anterior) siempre habilita; con ella, solo Aceptada o con ingreso.</summary>
+    public async Task<bool> InvitacionHabilitaAsync(Autorizacion registro, CancellationToken ct)
+    {
+        var estado = await db.InvitacionesAcceso.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.IdOrganizacion == registro.IdOrganizacion && x.IdAutorizacion == registro.IdAutorizacion).Select(x => x.Estado).SingleOrDefaultAsync(ct);
+        return estado is null || ReglasInvitacion.HabilitaIngreso(estado);
     }
 
     /// <summary>Revoca los tokens activos del registro (al modificar, reenviar, revocar o cancelar).</summary>
@@ -111,15 +132,16 @@ public sealed class NotificadorAcceso(ConecsiaDbContext db, MarcaService marcas,
     /// Revocar o cancelar un acceso: el QR queda inactivo de inmediato y, si ya se había enviado un código a la persona, se le avisa
     /// (sin QR) salvo que la organización haya desactivado las notificaciones de cambios.
     /// </summary>
-    public async Task ProcesarBajaAsync(Autorizacion registro, string accion, int? idUsuario, CancellationToken ct)
+    public async Task ProcesarBajaAsync(Autorizacion registro, string accion, int? idUsuario, CancellationToken ct, bool avisar = true)
     {
         await credenciales.RevocarActivosAsync(registro.IdOrganizacion, registro.IdAutorizacion,
             accion == "Cancelar" ? CredencialesQrService.MotivoAccesoCancelado : CredencialesQrService.MotivoAccesoRevocado, ct);
+        if (!avisar) return;
         var recibioCodigo = await db.NotificacionesAcceso.IgnoreQueryFilters().AnyAsync(x =>
-            x.IdOrganizacion == registro.IdOrganizacion && x.IdAutorizacion == registro.IdAutorizacion && x.Estado == "Enviado" && x.Tipo != Revocado, ct);
+            x.IdOrganizacion == registro.IdOrganizacion && x.IdAutorizacion == registro.IdAutorizacion && x.Estado == "Enviado" && (x.Tipo == Aprobado || x.Tipo == Reenvio || x.Tipo == Modificado), ct);
         if (recibioCodigo) await EncolarAsync(registro, Revocado, idUsuario, ct);
     }
 
-    private static bool CorreoValido(string? correo) =>
+    public static bool CorreoValido(string? correo) =>
         !string.IsNullOrWhiteSpace(correo) && MailAddress.TryCreate(correo.Trim(), out var m) && m.Address == correo.Trim();
 }

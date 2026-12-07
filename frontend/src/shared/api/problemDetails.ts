@@ -15,6 +15,8 @@ export interface ProblemDetails {
   errors?: Record<string, string[]>
   /** Motivos concretos de una denegación (p. ej. ingreso no vigente). */
   motivos?: string[]
+  /** Miembros adicionales del cuerpo (extensiones RFC 9457, p. ej. `tipoExistente` en un 409), sin interpretar. */
+  extensiones?: Record<string, unknown>
 }
 
 export class ApiError extends Error {
@@ -58,6 +60,7 @@ export function parseProblemDetails(body: unknown, status: number): ProblemDetai
     code: text('code'),
     errors: readErrors(body.errors),
     motivos: Array.isArray(body.motivos) ? body.motivos.filter((m): m is string => typeof m === 'string') : undefined,
+    extensiones: body,
   }
 }
 

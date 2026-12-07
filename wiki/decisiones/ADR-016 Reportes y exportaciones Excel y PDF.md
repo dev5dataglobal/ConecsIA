@@ -14,6 +14,9 @@ tags: [conecsia, adr, backend]
 > [!warning] Estado: **Propuesta** — no aprobada. No implementar como decisión firme hasta su aprobación.
 > Área: backend · Origen: PRD §10.3
 
+> [!warning] Contradicción (2026-12-02)
+> [[ADR-034 Reporte PDF del historial de accesos]] (Implementado, solicitud del usuario) compone el PDF del historial **en el navegador** con datos filtrados, limitados (5 000 filas) y auditados por el servidor; esta propuesta descartaba la generación en el navegador. Ambas versiones se conservan hasta decidir ADR-016.
+
 ## Contexto
 Los reportes deben respetar filtros, zona horaria, permisos y aislamiento; los resultados extensos requieren procesamiento en segundo plano.
 

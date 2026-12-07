@@ -116,10 +116,13 @@ public sealed class RecuperacionContrasenaTests(ApiFactory api) : IClassFixture<
 
     [Theory]
     [InlineData("http://app.ejemplo.test", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("https://localhost:8443", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("https://127.0.0.1", HttpStatusCode.ServiceUnavailable)]
     [InlineData("https://app.ejemplo.test", HttpStatusCode.Accepted)]
-    public async Task Fuera_de_Development_exige_url_https(string url, HttpStatusCode esperado)
+    public async Task Fuera_de_Development_exige_url_https_y_no_local(string url, HttpStatusCode esperado)
     {
-        await api.CrearUsuarioAsync(Correo($"prod{(int)esperado}"), _org, _rol);
+        var cuenta = Correo($"prod{(int)esperado}{Math.Abs(url.GetHashCode()) % 10000}");
+        await api.CrearUsuarioAsync(cuenta, _org, _rol);
         var correo = new CorreoFalso();
         var cliente = api.WithWebHostBuilder(b =>
         {
@@ -129,7 +132,7 @@ public sealed class RecuperacionContrasenaTests(ApiFactory api) : IClassFixture<
             b.ConfigureTestServices(s => s.AddSingleton<IEnviadorCorreo>(correo));
         }).CreateClient();
 
-        Assert.Equal(esperado, (await SolicitarAsync(cliente, Correo($"prod{(int)esperado}"))).StatusCode);
+        Assert.Equal(esperado, (await SolicitarAsync(cliente, cuenta)).StatusCode);
         if (esperado == HttpStatusCode.Accepted)
         {
             await correo.EsperarIntentosAsync(1);
@@ -150,9 +153,17 @@ public sealed class RecuperacionContrasenaTests(ApiFactory api) : IClassFixture<
         await correo.EsperarIntentosAsync(1);
         var mensaje = Assert.Single(correo.Enviados);
         Assert.Equal(Correo("registrado"), mensaje.Destinatario);
-        Assert.Equal("Recuperación de contraseña", mensaje.Asunto);
+        // Identidad institucional: la marca de la organización del usuario (sin configuración propia, su nombre).
+        Assert.Equal($"Restablece tu contraseña · Org recuperacion {_sufijo}", mensaje.Asunto);
+        Assert.Equal($"Org recuperacion {_sufijo}", mensaje.RemitenteNombre);
+        Assert.Contains($"Org recuperacion {_sufijo}", mensaje.CuerpoHtml);
         Assert.Contains("30 minutos", mensaje.CuerpoHtml);
         Assert.Contains("Restablecer contraseña", mensaje.CuerpoHtml);
+        Assert.Contains("¿No fuiste tú?", mensaje.CuerpoHtml);
+        Assert.Contains(Correo("registrado"), mensaje.CuerpoHtml);
+        // Sin logo cargado no se referencia ninguna imagen inline.
+        Assert.DoesNotContain("cid:logo", mensaje.CuerpoHtml);
+        Assert.Empty(mensaje.Imagenes ?? []);
         Assert.Contains("http://localhost:5173/restablecer-contrasena#token=", mensaje.CuerpoTexto);
 
         var token = TokenDelEnlace(mensaje.CuerpoTexto);

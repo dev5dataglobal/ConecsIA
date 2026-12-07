@@ -34,6 +34,10 @@ public sealed class AutorizacionObjetoConfiguration : EntityConfigurationBase<Au
         builder.HasOne<Sede>().WithMany().HasPrincipalKey(x => new { x.IdOrganizacion, x.IdSede }).HasForeignKey(x => new { x.IdOrganizacion, x.IdSede }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Area>().WithMany().HasPrincipalKey(x => new { x.IdOrganizacion, x.IdArea }).HasForeignKey(x => new { x.IdOrganizacion, x.IdArea }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Autorizacion>().WithMany().HasPrincipalKey(x => new { x.IdOrganizacion, x.IdAutorizacion }).HasForeignKey(x => new { x.IdOrganizacion, x.IdAutorizacion }).OnDelete(DeleteBehavior.Restrict);
+        // Reenvío: apunta a la solicitud revocada que reemplaza (misma organización); una solicitud se reenvía una sola vez.
+        builder.HasIndex(x => new { x.IdOrganizacion, x.IdAutorizacionObjetoAnterior }).IsUnique().HasFilter("id_autorizacion_objeto_anterior IS NOT NULL");
+        builder.HasOne<AutorizacionObjeto>().WithMany().HasPrincipalKey(x => new { x.IdOrganizacion, x.IdAutorizacionObjeto })
+            .HasForeignKey(x => new { x.IdOrganizacion, x.IdAutorizacionObjetoAnterior }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Usuario>().WithMany().HasForeignKey(x => x.IdUsuarioSolicita).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Usuario>().WithMany().HasForeignKey(x => x.IdUsuarioDecide).OnDelete(DeleteBehavior.Restrict);
         builder.ToTable(t =>

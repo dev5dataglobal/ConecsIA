@@ -130,6 +130,8 @@ public sealed class ObjetoAccesoDto
     public string? MotivoDecision { get; set; }
     public string? DecididoPor { get; set; }
     public DateTime? DecididoEn { get; set; }
+    /// <summary>Solicitud revocada que esta reenvía (desde Control de accesos o desde el módulo del objeto).</summary>
+    public int? IdAutorizacionObjetoAnterior { get; set; }
     /// <summary>Tiene una entrada sin salida (en cualquier registro de la organización).</summary>
     public bool Dentro { get; set; }
     public DateTime? EntradaEn { get; set; }
@@ -188,6 +190,8 @@ public sealed class RegistroAccesoDto
     public List<MovimientoHistorialDto>? Movimientos { get; set; }
     /// <summary>Solo en el detalle: motivos por los que no podría ingresar ahora (vacío = habilitado).</summary>
     public List<string>? MotivosIngreso { get; set; }
+    /// <summary>Invitación de preautorización (RF-12); null si la categoría no la exige o el registro es anterior.</summary>
+    public InvitacionResumenDto? Invitacion { get; set; }
 }
 
 public sealed class PaginaRegistrosAccesoDto
@@ -235,6 +239,34 @@ public sealed class MovimientoHistorialDto
     public string? Motivo { get; set; }
     public string? Operador { get; set; }
     public DateTime OcurridoEn { get; set; }
+    /// <summary>Zona horaria IANA de la sede: la fecha se presenta en la hora local del lugar del movimiento.</summary>
+    public string ZonaHoraria { get; set; } = "UTC";
+    /// <summary>Placas de los vehículos del registro de acceso (vacío si no tiene); solo en el historial.</summary>
+    public List<string> Vehiculos { get; set; } = [];
+}
+
+/// <summary>Filtro aplicado, en texto legible, para el encabezado del reporte.</summary>
+public sealed class FiltroAplicadoDto
+{
+    public string Etiqueta { get; set; } = "";
+    public string Valor { get; set; } = "";
+}
+
+/// <summary>Datos del reporte PDF del historial: marca institucional, filtros aplicados y los movimientos que cumplen esos filtros.</summary>
+public sealed class ReporteHistorialDto
+{
+    public string Organizacion { get; set; } = "";
+    public string? Identificacion { get; set; }
+    public string? Contacto { get; set; }
+    public string? PiePagina { get; set; }
+    public string ColorPrimario { get; set; } = "#0B5FFF";
+    /// <summary>Logo de la configuración de Marca y correo como data URI (PNG, JPEG o WebP); null si no hay logo.</summary>
+    public string? LogoDataUri { get; set; }
+    public DateTime GeneradoEn { get; set; }
+    public string? GeneradoPor { get; set; }
+    public List<FiltroAplicadoDto> Filtros { get; set; } = [];
+    public List<MovimientoHistorialDto> Registros { get; set; } = [];
+    public int Total { get; set; }
 }
 
 public sealed class PaginaHistorialDto
@@ -275,6 +307,8 @@ public sealed class CategoriaAccesoDto
     public bool ExigeMotivo { get; set; }
     public bool PermiteVehiculos { get; set; }
     public bool PermiteDispositivos { get; set; }
+    /// <summary>RF-12: el registro genera una invitación que el visitante debe aceptar antes de ingresar.</summary>
+    public bool ExigeInvitacion { get; set; }
     public int Orden { get; set; }
     public bool Activo { get; set; }
 }
@@ -290,6 +324,7 @@ public sealed class CategoriaAccesoEntrada
     public bool ExigeMotivo { get; set; } = true;
     public bool PermiteVehiculos { get; set; } = true;
     public bool PermiteDispositivos { get; set; } = true;
+    public bool ExigeInvitacion { get; set; }
     public int Orden { get; set; }
     public bool Activo { get; set; } = true;
 }
@@ -357,4 +392,22 @@ public sealed class OpcionPuntoAccesoDto
     public int IdSede { get; set; }
     public string Nombre { get; set; } = "";
     public string ModoAcceso { get; set; } = "";
+}
+
+/// <summary>
+/// Registro de acceso asociado a una persona («Gestionar acceso» desde Personas). Activo = Pendiente o Aprobado, no vencido
+/// ni agotado, o con la persona dentro. <see cref="IdAutorizacion"/> es el más relevante (dentro, luego aprobado, luego el
+/// más reciente); null = la persona no tiene un registro activo en el alcance del usuario y se puede crear uno.
+/// </summary>
+public sealed class AccesoPersonaDto
+{
+    public int IdPersona { get; set; }
+    public string Persona { get; set; } = "";
+    public string DocumentoPersona { get; set; } = "";
+    public bool PersonaActiva { get; set; }
+    public int? IdAutorizacion { get; set; }
+    /// <summary>Registros activos en orden de relevancia (el primero es <see cref="IdAutorizacion"/>).</summary>
+    public List<int> Activos { get; set; } = [];
+    /// <summary>Registros de la persona en el alcance, en cualquier estado (incluye vencidos, rechazados, revocados…).</summary>
+    public int Total { get; set; }
 }

@@ -58,7 +58,7 @@ export function UsuariosSeccion({ pestanas }: SeccionProps) {
   return (
     <Marco
       titulo="Usuarios"
-      descripcion="Cuentas con acceso a la organización activa y sus perfiles."
+      descripcion="Cuentas con acceso a la organización activa y sus perfiles"
       pestanas={pestanas}
       accion={acciones.anadir && <BotonNuevo texto="Nuevo usuario" onClick={() => setFormulario('nuevo')} />}
     >

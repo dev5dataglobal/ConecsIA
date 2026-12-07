@@ -39,7 +39,7 @@ export function AdministracionInicio() {
   if (primera) return <Navigate to={`/administracion/${primera.id}`} replace />
   return (
     <div className="ad">
-      <Cabecera titulo="Administración" descripcion="Gestiona usuarios, perfiles, organizaciones y zonas empresariales según tus permisos." />
+      <Cabecera titulo="Administración" descripcion="Gestiona usuarios, perfiles, organizaciones y zonas empresariales según tus permisos" />
       <section className="ad-tarjeta">
         <Estado tipo="permiso" texto="Tu perfil no tiene permisos de administración." />
       </section>

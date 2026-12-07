@@ -28,13 +28,31 @@ public sealed class RequiereModuloAttribute : AuthorizeAttribute
         Policy = $"{Prefijo}{codigoModulo}:{accion}";
     }
 
+    /// <summary>
+    /// Basta con la acción en cualquiera de los módulos indicados (p. ej. registrar una entrada desde Control de accesos o
+    /// desde Registro). Varios atributos separados siguen exigiéndose todos (AND); este constructor expresa un OR.
+    /// </summary>
+    public RequiereModuloAttribute(AccionModulo accion, string codigoModulo, params string[] alternativos)
+    {
+        CodigoModulo = codigoModulo;
+        Accion = accion;
+        Alternativos = alternativos;
+        Policy = $"{Prefijo}{string.Join(SeparadorAlternativos, new[] { codigoModulo }.Concat(alternativos))}:{accion}";
+    }
+
+    public const char SeparadorAlternativos = '|';
+
     public string CodigoModulo { get; }
     public AccionModulo? Accion { get; }
+    /// <summary>Módulos que también satisfacen la exigencia (con la misma acción).</summary>
+    public IReadOnlyList<string> Alternativos { get; } = [];
 }
 
 public sealed class ModuloRequirement(string codigoModulo, AccionModulo? accion) : IAuthorizationRequirement
 {
+    /// <summary>Código del módulo, o varios separados por «|» (basta cualquiera).</summary>
     public string CodigoModulo { get; } = codigoModulo;
+    public IReadOnlyList<string> Codigos { get; } = codigoModulo.Split(RequiereModuloAttribute.SeparadorAlternativos);
     /// <summary>null = se deduce del verbo HTTP.</summary>
     public AccionModulo? Accion { get; } = accion;
 }
@@ -88,8 +106,14 @@ public sealed class ModuloAuthorizationHandler(IModuloAccesoService accesos, IOr
             accion = AccionPorVerbo(http?.Request.Method);
         }
 
-        if (await accesos.PuedeAsync(idUsuario.Value, idOrganizacion.Value, context.User.EsAdministradorGeneral(), requirement.CodigoModulo, accion.Value))
-            context.Succeed(requirement);
+        foreach (var codigo in requirement.Codigos)
+        {
+            if (await accesos.PuedeAsync(idUsuario.Value, idOrganizacion.Value, context.User.EsAdministradorGeneral(), codigo, accion.Value))
+            {
+                context.Succeed(requirement);
+                return;
+            }
+        }
     }
 
     public static AccionModulo AccionPorVerbo(string? metodo) => metodo?.ToUpperInvariant() switch

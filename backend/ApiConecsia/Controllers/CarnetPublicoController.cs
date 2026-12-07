@@ -35,7 +35,10 @@ public sealed class CarnetPublicoController(CarnetService carnets, MarcaService 
     {
         var (carga, credencial) = await carnets.BuscarCredencialAsync(token, ct);
         if (carga is null || credencial is null) return NotFound();
-        var marca = await marcas.ResolverAsync(carga.IdOrganizacion, ct);
+        // Logo de la sede del acceso si lo personalizó; si no, el de la organización.
+        var idSede = await db.Autorizaciones.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.IdOrganizacion == carga.IdOrganizacion && x.IdAutorizacion == carga.IdAutorizacion).Select(x => (int?)x.IdSede).SingleOrDefaultAsync(ct);
+        var marca = await marcas.ResolverAsync(carga.IdOrganizacion, idSede, ct);
         if (marca.IdArchivoLogo is not Guid id || await archivos.AbrirAsync(id, ct) is not { } archivo) return NotFound();
         Response.Headers.CacheControl = "public, max-age=300";
         return File(archivo.Contenido, archivo.Archivo.TipoContenido);

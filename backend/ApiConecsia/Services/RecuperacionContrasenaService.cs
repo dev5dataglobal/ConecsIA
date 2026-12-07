@@ -27,22 +27,33 @@ public sealed class RecuperacionContrasenaService(
     IOptions<SesionOptions> opciones,
     IWebHostEnvironment entorno,
     IHttpContextAccessor httpContextAccessor,
+    MarcaService marcas,
+    AlmacenamientoArchivos archivos,
     ILogger<RecuperacionContrasenaService> logger)
 {
     private readonly SesionOptions _opciones = opciones.Value;
 
-    /// <summary>Correo y URL pública configurados; fuera de Development la URL debe ser HTTPS.</summary>
+    /// <summary>
+    /// Correo y URL pública configurados. Fuera de Development la URL debe ser HTTPS y no puede ser una dirección local
+    /// (localhost, 127.0.0.0/8, ::1): el enlace del correo siempre usa el dominio configurado (Sesion:UrlFrontend), nunca el
+    /// host de la petición.
+    /// </summary>
     private bool Disponible =>
         correo.Configurado
         && Uri.TryCreate(_opciones.UrlFrontend, UriKind.Absolute, out var url)
-        && (url.Scheme == Uri.UriSchemeHttps || (entorno.IsDevelopment() && url.Scheme == Uri.UriSchemeHttp));
+        && (entorno.IsDevelopment() ? url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp : url.Scheme == Uri.UriSchemeHttps && !EsLocal(url));
+
+    /// <summary>Host de bucle local: un enlace así solo funciona en el equipo de quien lo abre.</summary>
+    public static bool EsLocal(Uri url) =>
+        url.IsLoopback || url.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || url.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        || url.Host is "0.0.0.0" or "[::]";
 
     public async Task<ResultadoRecuperacion> SolicitarAsync(string correoIngresado, CancellationToken ct)
     {
         // Se comprueba antes de buscar la cuenta: la respuesta no depende de que el correo exista.
         if (!Disponible)
         {
-            logger.LogWarning("Solicitud de recuperación de contraseña rechazada: el envío de correo o Sesion:UrlFrontend (HTTPS fuera de Development) no están configurados.");
+            logger.LogWarning("Solicitud de recuperación de contraseña rechazada: el envío de correo o Sesion:UrlFrontend (HTTPS y no local fuera de Development) no están configurados.");
             return ResultadoRecuperacion.CorreoNoConfigurado;
         }
 
@@ -160,8 +171,18 @@ public sealed class RecuperacionContrasenaService(
                 .SetProperty(r => r.Estado, RecuperacionContrasena.EstadoAnulada)
                 .SetProperty(r => r.AnuladaEn, ahora), ct);
 
+    /// <summary>
+    /// Correo de restablecimiento con la identidad institucional: la marca general (Marca y correo) de la organización de la
+    /// primera membresía activa del usuario (logo inline <c>cid:logo</c>, colores, nombre, pie y remitente); sin organización,
+    /// la de ConecsIA. El enlace sale de Sesion:UrlFrontend y el token va en el fragmento (#), que el navegador no envía al servidor.
+    /// </summary>
     private async Task<MensajeCorreo> ConstruirCorreoAsync(Usuario usuario, string token, CancellationToken ct)
     {
+        var membresia = await db.MembresiasOrganizacion.IgnoreQueryFilters().AsNoTracking()
+            .Where(m => m.IdUsuario == usuario.IdUsuario && (m.Estado == "Activa" || m.Estado == "Aceptada"))
+            .OrderBy(m => m.CreadoEn)
+            .Select(m => new { m.IdOrganizacion, m.IdPersona })
+            .FirstOrDefaultAsync(ct);
         // Nombre para el saludo: la persona vinculada a alguna membresía del usuario (si existe).
         var nombre = await db.MembresiasOrganizacion.IgnoreQueryFilters()
             .Where(m => m.IdUsuario == usuario.IdUsuario && m.IdPersona != null)
@@ -169,20 +190,50 @@ public sealed class RecuperacionContrasenaService(
             .Join(db.Personas.IgnoreQueryFilters(), m => m.IdPersona, p => (int?)p.IdPersona, (m, p) => p.Nombres)
             .FirstOrDefaultAsync(ct);
 
+        var marca = membresia is null ? MarcaResuelta.ConecsIA : await marcas.ResolverAsync(membresia.IdOrganizacion, ct);
+        var imagenes = new List<ImagenInline>();
+        if (marca.IdArchivoLogo is Guid idLogo && await archivos.AbrirAsync(idLogo, ct) is { } logo)
+        {
+            await using var flujo = logo.Contenido;
+            if (logo.Archivo.TamanoBytes <= AlmacenamientoArchivos.TamanoMaximoImagen)
+            {
+                using var memoria = new MemoryStream();
+                await flujo.CopyToAsync(memoria, ct);
+                imagenes.Add(new ImagenInline("logo", memoria.ToArray(), logo.Archivo.TipoContenido));
+            }
+        }
+        string? contacto = null;
+        if (membresia is not null)
+        {
+            var org = await db.Organizaciones.AsNoTracking().Where(x => x.IdOrganizacion == membresia.IdOrganizacion)
+                .Select(x => new { x.Correo, x.Telefono }).SingleOrDefaultAsync(ct);
+            contacto = org is null ? null : string.Join(" · ", new[] { org.Correo, org.Telefono }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        }
+
         var enlace = $"{_opciones.UrlFrontend.TrimEnd('/')}/restablecer-contrasena#token={Uri.EscapeDataString(token)}";
-        const string asunto = "Recuperación de contraseña";
+        var asunto = $"Restablece tu contraseña · {marca.Nombre}";
+        var minutos = _opciones.MinutosRecuperacion;
         var modelo = new Dictionary<string, object?>
         {
             ["asunto"] = asunto,
             ["nombre"] = string.IsNullOrWhiteSpace(nombre) ? null : nombre.Trim(),
             ["enlace"] = enlace,
-            ["minutos"] = _opciones.MinutosRecuperacion,
+            ["minutos"] = minutos,
+            ["vigencia"] = minutos % 60 == 0 && minutos >= 60 ? (minutos == 60 ? "1 hora" : $"{minutos / 60} horas") : $"{minutos} minutos",
+            ["correo"] = usuario.Correo,
+            ["organizacion"] = marca.Nombre,
+            ["color_primario"] = marca.ColorPrimario,
+            ["color_secundario"] = marca.ColorSecundario,
+            ["tiene_logo"] = imagenes.Count > 0,
+            ["pie"] = marca.PiePagina ?? $"{marca.Nombre} · Control de accesos",
+            ["contacto"] = string.IsNullOrWhiteSpace(contacto) ? null : contacto,
             ["anio"] = DateTime.UtcNow.Year,
         };
         return new MensajeCorreo(
             usuario.Correo, asunto,
             PlantillasCorreo.Renderizar("RecuperacionContrasena.txt.scriban", modelo),
-            PlantillasCorreo.Renderizar("RecuperacionContrasena.html.scriban", modelo));
+            PlantillasCorreo.Renderizar("RecuperacionContrasena.html.scriban", modelo),
+            marca.RemitenteNombre ?? marca.Nombre, marca.RemitenteCorreo, imagenes);
     }
 
     private void Auditar(int idUsuario, string accion, string resultado)

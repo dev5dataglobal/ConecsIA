@@ -5,8 +5,11 @@ import { AdministracionInicio, AdministracionPage } from '../features/administra
 import { SECCIONES } from '../features/administracion/secciones'
 import { PersonasPage } from '../features/personas/PersonasPage'
 import { ControlAccesosPage } from '../features/control-accesos/ControlAccesosPage'
-import { ValidarQrPage } from '../features/control-accesos/ValidarQrPage'
+import { RegistroPage } from '../features/registro/RegistroPage'
+import { IngresosPage } from '../features/registro/IngresosPage'
+import { ObjetosAccesoPage } from '../features/objetos-acceso/ObjetosAccesoPage'
 import { CarnetPublicoPage } from '../features/carnet/CarnetPublicoPage'
+import { InvitacionPublicaPage } from '../features/invitacion/InvitacionPublicaPage'
 import { IngresarPage } from '../features/sesion/IngresarPage'
 import { PresentacionPage } from '../features/presentacion/PresentacionPage'
 import { haySesion } from '../features/sesion/sesion'
@@ -30,6 +33,8 @@ export const rutas: RouteObject[] = [
   { path: 'presentacion', element: <PresentacionPage /> },
   // Carnet digital: la ruta del QR, abierta desde el celular de la persona (sin sesión).
   { path: 'acceso/v/:token', element: <CarnetPublicoPage /> },
+  // Invitación de preautorización (RF-12): el visitante la consulta y responde sin sesión.
+  { path: 'acceso/invitacion/:token', element: <InvitacionPublicaPage /> },
   { path: 'ingresar', element: <IngresarPage /> },
   { path: 'recuperar-contrasena', element: <IngresarPage modo="recuperar" /> },
   { path: 'restablecer-contrasena', element: <IngresarPage modo="restablecer" /> },
@@ -42,7 +47,16 @@ export const rutas: RouteObject[] = [
       { path: 'visitas', element: <Navigate to="/control-accesos" replace /> },
       { path: 'autorizaciones', element: <Navigate to="/control-accesos" replace /> },
       { path: 'control-accesos', element: <RutaModulo codigo="control_accesos"><ControlAccesosPage /></RutaModulo> },
-      { path: 'control-accesos/validar', element: <RutaModulo codigo="control_accesos"><ValidarQrPage /></RutaModulo> },
+      // La validación del QR se movió al módulo Registro (Gestión).
+      { path: 'control-accesos/validar', element: <Navigate to="/registro" replace /> },
+      // Vehículos y Dispositivos: gestión de sus solicitudes de acceso con el mismo mecanismo que Control de accesos.
+      { path: 'vehiculos', element: <RutaModulo codigo="vehiculos"><ObjetosAccesoPage key="vehiculos" modulo="vehiculos" /></RutaModulo> },
+      { path: 'dispositivos', element: <RutaModulo codigo="dispositivos"><ObjetosAccesoPage key="dispositivos" modulo="dispositivos" /></RutaModulo> },
+      // Módulo Registro (ADR-036): secciones Registro (escaneo) e Ingresos (quién está dentro y su salida).
+      { path: 'registro', element: <RutaModulo codigo="registro"><RegistroPage /></RutaModulo> },
+      { path: 'registro/ingresos', element: <RutaModulo codigo="registro"><IngresosPage /></RutaModulo> },
+      // Personas volvió a ser un ítem propio del menú (ADR-036): la ruta usada por ADR-033 redirige.
+      { path: 'registro/personas', element: <Navigate to="/personas" replace /> },
       { path: 'administracion', element: <AdministracionInicio /> },
       ...SECCIONES.map((s) => ({
         path: `administracion/${s.id}`,

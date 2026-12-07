@@ -15,7 +15,7 @@ namespace ApiConecsia.Services;
 public sealed class CarnetService(ConecsiaDbContext db, TokenQrFirmado firmador, MarcaService marcas)
 {
     public const string Vencido = "Vencido", AunNoInicia = "AunNoInicia", FueraDeHorario = "FueraDeHorario", Revocado = "Revocado",
-        TokenInvalido = "TokenInvalido", Agotado = "Agotado";
+        TokenInvalido = "TokenInvalido", Agotado = "Agotado", InvitacionNoConfirmada = "InvitacionNoConfirmada";
 
     public sealed record Resultado(CarnetDto Carnet, int? IdOrganizacion, int? IdAutorizacion, int? IdSede, int? IdPersona, MarcaResuelta Marca);
 
@@ -28,6 +28,7 @@ public sealed class CarnetService(ConecsiaDbContext db, TokenQrFirmado firmador,
         FueraDeHorario => "Fuera del horario permitido.",
         Revocado => "El acceso fue revocado, cancelado o reemplazado por uno nuevo.",
         Agotado => "El acceso ya fue utilizado.",
+        InvitacionNoConfirmada => "La invitación de la visita no está aceptada.",
         _ => "El código no es válido.",
     };
 
@@ -65,14 +66,18 @@ public sealed class CarnetService(ConecsiaDbContext db, TokenQrFirmado firmador,
         var (carga, credencial) = await BuscarCredencialAsync(token, ct);
         if (carga is null || credencial is null) return Inactivo(TokenInvalido, MarcaResuelta.ConecsIA);
         var org = carga.IdOrganizacion;
-        var marca = await marcas.ResolverAsync(org, ct);
-        if (credencial.Estado != "Activo") return Inactivo(Revocado, marca, org, carga.IdAutorizacion);
-
         var a = await db.Autorizaciones.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.IdOrganizacion == org && x.IdAutorizacion == carga.IdAutorizacion, ct);
+        // Marca de la sede del acceso (su personalización sobre la general de la organización).
+        var marca = await marcas.ResolverAsync(org, a?.IdSede, ct);
+        if (credencial.Estado != "Activo") return Inactivo(Revocado, marca, org, carga.IdAutorizacion);
         if (a is null || !await db.Organizaciones.AnyAsync(x => x.IdOrganizacion == org && x.Estado == "Activa", ct))
             return Inactivo(TokenInvalido, MarcaResuelta.ConecsIA);
         if (a.Estado is Revocada or Cancelada) return Inactivo(Revocado, marca, org, a.IdAutorizacion, a.IdSede, a.IdPersona);
         if (a.Estado != Aprobada) return Inactivo(TokenInvalido, MarcaResuelta.ConecsIA);
+        // RF-12: el QR identifica solo invitaciones aceptadas (o con ingreso) y vigentes; la vigencia del acceso se evalúa después.
+        var invitacion = await db.InvitacionesAcceso.IgnoreQueryFilters().AsNoTracking().Where(x => x.IdOrganizacion == org && x.IdAutorizacion == a.IdAutorizacion)
+            .Select(x => x.Estado).SingleOrDefaultAsync(ct);
+        if (invitacion is not null && !ReglasInvitacion.HabilitaIngreso(invitacion)) return Inactivo(InvitacionNoConfirmada, marca, org, a.IdAutorizacion, a.IdSede, a.IdPersona);
         return await ConstruirAsync(a, marca, ct);
     }
 

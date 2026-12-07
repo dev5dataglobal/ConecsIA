@@ -3,7 +3,7 @@ import { apiFetch } from '../../shared/api/http'
 const baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export type EstadoCarnet = 'ACTIVO' | 'INACTIVO'
-export type MotivoCarnet = 'Vencido' | 'AunNoInicia' | 'FueraDeHorario' | 'Revocado' | 'TokenInvalido' | 'Agotado'
+export type MotivoCarnet = 'Vencido' | 'AunNoInicia' | 'FueraDeHorario' | 'Revocado' | 'TokenInvalido' | 'Agotado' | 'InvitacionNoConfirmada'
 
 export interface MarcaCarnet { nombreComercial: string; colorPrimario: string; colorSecundario: string; tieneLogo: boolean; piePagina: string | null }
 export interface FranjaCarnet { diaSemana: number; dia: string; horaInicio: string; horaFin: string }
@@ -75,11 +75,57 @@ export interface MarcaOrganizacion {
   tieneLogo: boolean
   personalizada: boolean
 }
-export interface VistaPreviaMarca { asunto: string; correoHtml: string; carnet: Carnet; logoDataUri: string | null }
+/**
+ * Vista previa: correo y carnet de muestra. `enlaceCarnet` es el enlace «Ver mi carnet de acceso» armado por el servidor con la
+ * dirección base del entorno y un token reservado (no válido): el panel lo reconoce y muestra el carnet de muestra.
+ */
+export interface VistaPreviaMarca { asunto: string; correoHtml: string; carnet: Carnet; logoDataUri: string | null; enlaceCarnet: string }
 
 export const consultarMarca = () => apiFetch<MarcaOrganizacion>('/api/administracion/marca')
 export const guardarMarca = (data: MarcaOrganizacion) => apiFetch<MarcaOrganizacion>('/api/administracion/marca', { method: 'PUT', body: JSON.stringify(data) })
 export const vistaPreviaMarca = (data: MarcaOrganizacion) => apiFetch<VistaPreviaMarca>('/api/administracion/marca/vista-previa', { method: 'POST', body: JSON.stringify(data) })
+
+// ---------- Marca por sede (herencia campo a campo sobre la configuración general) ----------
+
+/** Campos que una sede puede personalizar; null = hereda el valor de la configuración general. */
+export interface MarcaSedeEntrada {
+  nombreComercial: string | null
+  colorPrimario: string | null
+  colorSecundario: string | null
+  remitenteNombre: string | null
+  remitenteCorreo: string | null
+  piePagina: string | null
+  textoBienvenida: string | null
+  textoInstrucciones: string | null
+  terminologiaDestino: string | null
+}
+export interface MarcaSedeResumen { idSede: number; sede: string; sedeActiva: boolean; personalizada: boolean; camposPersonalizados: number; tieneLogoPropio: boolean; actualizadoEn: string | null }
+export interface MarcaSede {
+  idSede: number
+  sede: string
+  personalizada: boolean
+  tieneLogoPropio: boolean
+  actualizadoEn: string | null
+  personalizacion: MarcaSedeEntrada
+  /** Configuración general de la que hereda. */
+  general: MarcaOrganizacion
+  /** Lo que reciben el correo y el carnet de la sede. */
+  efectiva: MarcaOrganizacion
+}
+
+const rutaSede = (idSede: number) => `/api/administracion/marca/sedes/${idSede}`
+export const consultarMarcaSedes = () => apiFetch<MarcaSedeResumen[]>('/api/administracion/marca/sedes')
+export const consultarMarcaSede = (idSede: number) => apiFetch<MarcaSede>(rutaSede(idSede))
+export const guardarMarcaSede = (idSede: number, data: MarcaSedeEntrada) => apiFetch<MarcaSede>(rutaSede(idSede), { method: 'PUT', body: JSON.stringify(data) })
+export const restablecerMarcaSede = (idSede: number) => apiFetch<MarcaSede>(rutaSede(idSede), { method: 'DELETE' })
+export const vistaPreviaMarcaSede = (idSede: number, data: MarcaSedeEntrada) =>
+  apiFetch<VistaPreviaMarca>(`${rutaSede(idSede)}/vista-previa`, { method: 'POST', body: JSON.stringify(data) })
+export function cargarLogoSede(idSede: number, archivo: File) {
+  const datos = new FormData()
+  datos.append('archivo', archivo)
+  return apiFetch<MarcaSede>(`${rutaSede(idSede)}/logo`, { method: 'POST', body: datos })
+}
+export const quitarLogoSede = (idSede: number) => apiFetch<MarcaSede>(`${rutaSede(idSede)}/logo`, { method: 'DELETE' })
 
 // ---------- Correo de acceso ----------
 

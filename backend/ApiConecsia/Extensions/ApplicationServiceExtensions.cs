@@ -43,9 +43,11 @@ public static class ApplicationServiceExtensions
         // Correo de acceso con QR y carnet digital: token firmado, outbox y proceso de fondo.
         services.AddSingleton<TokenQrFirmado>();
         services.AddScoped<MarcaService>();
+        services.AddSingleton<EnlacesPublicos>();
         services.AddScoped<CarnetService>();
         services.AddScoped<CredencialesQrService>();
         services.AddScoped<NotificadorAcceso>();
+        services.AddScoped<InvitacionesService>();
         services.AddScoped<EnvioAccesoService>();
         services.AddScoped<ProcesadorOutboxLote>();
         services.AddHostedService<ProcesadorOutbox>();

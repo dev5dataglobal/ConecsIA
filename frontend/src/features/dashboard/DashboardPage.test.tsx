@@ -39,8 +39,9 @@ describe('Shell y dashboard', () => {
     expect(await within(nav).findByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     // Visitas solo conserva permisos (ADR-029): se unificó en Control de accesos y no aparece en el menú.
     expect(within(nav).queryByText('Visitas')).not.toBeInTheDocument()
-    expect(within(nav).getByText('Vehículos')).toBeInTheDocument()
-    expect(within(nav).getByText('Pronto')).toBeInTheDocument()
+    // Vehículos ya tiene pantalla propia (ADR-035): enlaza a /vehiculos en lugar de mostrarse como «Pronto».
+    expect(within(nav).getByRole('link', { name: 'Vehículos' })).toHaveAttribute('href', '/vehiculos')
+    expect(within(nav).queryByText('Pronto')).not.toBeInTheDocument()
     expect(within(nav).queryByText('Administración')).not.toBeInTheDocument()
     expect(within(nav).queryByText('Personas')).not.toBeInTheDocument()
   })

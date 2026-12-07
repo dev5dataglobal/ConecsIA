@@ -29,6 +29,7 @@ Copia `.env.example` a `.env` y cambia los valores. `.env` no se versiona.
 | `JWT_ISSUER` / `JWT_AUDIENCE` | Emisor y audiencia del token | `ConecsIA` / `ConecsIA.Client` |
 | `JWT_DURATION_MINUTES` | Vida del token (1–120) | `60` |
 | `API_HOST_PORT` / `WEB_HOST_PORT` | Puertos del host | `5080` / `8080` |
+| `URL_PUBLICA_FRONTEND` | Dirección pública de la SPA (`Sesion__UrlFrontend`): arma el enlace «Ver mi carnet de acceso», el QR y el de recuperación. Por defecto `http://localhost:${WEB_HOST_PORT}`; fuera de desarrollo, el dominio con HTTPS | `https://app.ejemplo.com` |
 | `QR_CLAVE_MAESTRA` | Clave maestra de los QR firmados (≥ 32 caracteres). **Obligatoria fuera de Development**; vacía en local se deriva de `JWT_KEY` | — |
 | `CORREO_HOST` / `CORREO_PUERTO` / `CORREO_USAR_SSL` | SMTP del correo de acceso (por defecto Mailpit: `mailpit` / `1025` / `false`) | `smtp.ejemplo.com` / `587` / `true` |
 | `CORREO_USUARIO` / `CORREO_CONTRASENA` | Credenciales SMTP (secretos: solo en `.env` o secretos de Docker) | — |

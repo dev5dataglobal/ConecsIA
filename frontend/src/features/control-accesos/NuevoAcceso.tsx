@@ -7,7 +7,7 @@ import { useAcciones } from '../modulos/apiModulos'
 import { consultarCatalogosPersona, consultarDispositivos, consultarPersona, consultarPersonas } from '../personas/apiPersonas'
 import { PersonaFormulario } from '../personas/PersonasPage'
 import {
-  DIAS, MODALIDADES, crearAcceso,
+  DIAS, MODALIDADES, consultarAccesoPersona, crearAcceso,
   type CategoriaAcceso, type Franja, type Modalidad, type OpcionesAcceso, type RegistroAcceso, type TipoObjeto,
 } from './apiControlAccesos'
 import { hoyIso } from './formato'
@@ -19,11 +19,13 @@ import { cuerpoAcceso, validarRegistroAcceso, type DatosAcceso, type ErroresAcce
  * servidor vuelve a validar todo.
  */
 
-export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
+export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado, onVerExistente }: {
   opciones: OpcionesAcceso
   idPersonaInicial: number | null
   onClose: () => void
   onCreado: (a: RegistroAcceso) => void
+  /** Abre el registro activo que ya tiene la persona elegida (en lugar de crear otro). */
+  onVerExistente?: (idAutorizacion: number) => void
 }) {
   const personasMod = useAcciones('personas')
   const vehiculosMod = useAcciones('vehiculos')
@@ -42,6 +44,8 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
   const texto = useDiferido(buscar)
   const personas = useQuery({ queryKey: ['personas', 'selector', texto], queryFn: () => consultarPersonas({ buscar: texto, estado: 'Activo' }), enabled: texto.trim().length >= 2 && !idPersona })
   const persona = useQuery({ queryKey: ['persona', idPersona], queryFn: () => consultarPersona(idPersona), enabled: idPersona > 0 })
+  // Si la persona ya tiene un registro activo se avisa antes de crear otro (el servidor rechaza los que se cruzan en sede y destino).
+  const activo = useQuery({ queryKey: ['accesos', 'persona', idPersona], queryFn: () => consultarAccesoPersona(idPersona), enabled: idPersona > 0, retry: false })
   const dispositivos = useQuery({ queryKey: ['dispositivos', idPersona], queryFn: () => consultarDispositivos(idPersona), enabled: idPersona > 0 && dispositivosMod.consultar })
   const catalogos = useQuery({ queryKey: ['personas', 'catalogos'], queryFn: consultarCatalogosPersona, enabled: registrar })
   const queryClient = useQueryClient()
@@ -83,6 +87,7 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
   function enviar(event: FormEvent) {
     event.preventDefault()
     const nuevos = validarRegistroAcceso(idPersona, datos, categoria, opciones.permitePermanente)
+    if (sinCorreo) nuevos.persona = 'El visitante necesita un correo electrónico para recibir la invitación.'
     setErrores(nuevos)
     if (Object.keys(nuevos).length === 0 && !crear.isPending) crear.mutate()
   }
@@ -93,17 +98,30 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
   const vehiculos = vehiculosMod.consultar && categoria?.permiteVehiculos !== false ? (p?.vehiculos ?? []).filter((v) => v.activo) : []
   const equipos = dispositivosMod.consultar && categoria?.permiteDispositivos !== false ? (dispositivos.data ?? []).filter((d) => d.activo) : []
   const automatico = categoria?.flujoAprobacion === 'Automatico'
+  // RF-12: la categoría exige invitación ⇒ el visitante recibe un enlace para aceptar, rechazar o reportar datos.
+  const invitacion = Boolean(categoria?.exigeInvitacion)
+  const sinCorreo = invitacion && idPersona > 0 && p !== undefined && !p.correo?.trim()
 
   return (
     <Dialogo titulo="Nuevo registro de acceso" eyebrow="Control de accesos" icono="accesos" ancho="amplio" onClose={onClose} onSubmit={enviar}
-      pie={<BotonesFormulario onCancelar={onClose} pendiente={crear.isPending} texto="Registrar acceso" />}>
+      pie={<BotonesFormulario onCancelar={onClose} pendiente={crear.isPending} texto={invitacion ? 'Registrar y enviar invitación' : 'Registrar acceso'} />}>
       <Campo etiqueta="Persona" error={errores.persona} ancho="completo">
         {idPersona && p ? (
           <div className="pe-existente">
             <strong>{p.nombres} {p.apellidos}</strong>
             <span className="ad-tenue">{p.tipoDocumento} {p.numeroDocumento}{p.tipoPersona ? ` · ${p.tipoPersona}` : ''}</span>
             {!p.activo && <span className="ad-mensaje" role="alert">Persona inactiva: no se puede registrar su acceso.</span>}
+            {invitacion && (sinCorreo
+              ? <span className="ad-mensaje" role="alert">Sin correo electrónico: no puede recibir la invitación. Actualiza sus datos en Personas.</span>
+              : <span className="ad-tenue">La invitación llegará a {p.correo}</span>)}
             <button type="button" className="ad-enlace" onClick={() => { setIdPersona(0); setBuscar(''); cambiar({ objetos: [] }) }}>Cambiar</button>
+            {activo.data?.idAutorizacion && (
+              <p className="ca-aviso-existente" role="note">
+                Ya tiene {activo.data.activos.length === 1 ? 'un registro de acceso activo' : `${activo.data.activos.length} registros de acceso activos`}. Gestiónalo desde su
+                detalle; registra uno nuevo solo si es para otra sede o destino.
+                {onVerExistente && <button type="button" className="ad-enlace" onClick={() => onVerExistente(activo.data!.idAutorizacion!)}>Ver registro existente</button>}
+              </p>
+            )}
           </div>
         ) : idPersona && persona.isLoading ? (
           <span className="ad-tenue">Cargando persona…</span>
@@ -135,7 +153,7 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
               <label key={c.idCategoriaAcceso} className="ca-modalidad">
                 <input type="radio" name="categoria" checked={datos.idCategoriaAcceso === c.idCategoriaAcceso} onChange={() => elegirCategoria(c)} />
                 <strong>{c.nombre}</strong>
-                <small>{c.flujoAprobacion === 'Automatico' ? 'Aprobación automática' : c.flujoAprobacion === 'Anfitrion' ? 'La aprueba el anfitrión' : 'La aprueba seguridad o administración'}</small>
+                <small>{c.flujoAprobacion === 'Automatico' ? 'Aprobación automática' : c.flujoAprobacion === 'Anfitrion' ? 'La aprueba el anfitrión' : 'La aprueba seguridad o administración'}{c.exigeInvitacion ? ' · con invitación al visitante' : ''}</small>
               </label>
             ))}
           </div>
@@ -181,10 +199,10 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
             <Campo etiqueta="Día" error={errores.fechaInicio} ancho="completo">
               <input type="date" value={datos.fechaInicio} min={hoyIso()} aria-invalid={Boolean(errores.fechaInicio)} onChange={(e) => cambiar({ fechaInicio: e.target.value })} />
             </Campo>
-            <Campo etiqueta="Desde la hora (opcional)" error={errores.horas}>
+            <Campo etiqueta={invitacion ? 'Hora de inicio' : 'Desde la hora (opcional)'} error={errores.horas}>
               <input type="time" value={datos.horaInicio ?? ''} aria-invalid={Boolean(errores.horas)} onChange={(e) => cambiar({ horaInicio: e.target.value || null })} />
             </Campo>
-            <Campo etiqueta="Hasta la hora (opcional)">
+            <Campo etiqueta={invitacion ? 'Hora de finalización' : 'Hasta la hora (opcional)'}>
               <input type="time" value={datos.horaFin ?? ''} onChange={(e) => cambiar({ horaFin: e.target.value || null })} />
             </Campo>
           </>
@@ -220,7 +238,7 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
           </>
         )}
 
-        <Campo etiqueta={categoria?.exigeMotivo === false ? 'Motivo (opcional)' : 'Motivo'} error={errores.motivo} ancho="completo">
+        <Campo etiqueta={invitacion ? 'Motivo de la visita' : categoria?.exigeMotivo === false ? 'Motivo (opcional)' : 'Motivo'} error={errores.motivo} ancho="completo">
           <textarea value={datos.motivo ?? ''} maxLength={500} aria-invalid={Boolean(errores.motivo)} onChange={(e) => cambiar({ motivo: e.target.value })} />
         </Campo>
         <Campo etiqueta="Observación (opcional)" ancho="completo">
@@ -249,6 +267,12 @@ export function NuevoAcceso({ opciones, idPersonaInicial, onClose, onCreado }: {
         </fieldset>
       )}
 
+      {invitacion && (
+        <p className="ca-nota-invitacion" role="note">
+          Se enviará una <strong>invitación</strong> al correo del visitante para que acepte, rechace o reporte datos incorrectos.
+          El ingreso y el código QR solo se habilitan cuando la acepte.
+        </p>
+      )}
       <p className="ad-tenue pe-nota">
         {automatico
           ? <>Esta categoría se <strong>aprueba automáticamente</strong>; la entrada valida igualmente vigencia y horario.</>

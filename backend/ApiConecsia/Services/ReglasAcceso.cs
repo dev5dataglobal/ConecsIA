@@ -170,9 +170,9 @@ public static class ReglasAcceso
         var nuevas = plantillas.Select(p => new CategoriaAcceso
         {
             Codigo = p.Codigo, Nombre = p.Nombre, Descripcion = p.Descripcion, FlujoAprobacion = p.FlujoAprobacion, ModalidadesPermitidas = p.ModalidadesPermitidas,
-            ExigeAnfitrion = p.ExigeAnfitrion, PermiteVehiculos = p.PermiteVehiculos, PermiteDispositivos = p.PermiteDispositivos, Orden = p.Orden,
+            ExigeAnfitrion = p.ExigeAnfitrion, PermiteVehiculos = p.PermiteVehiculos, PermiteDispositivos = p.PermiteDispositivos, ExigeInvitacion = p.ExigeInvitacion, Orden = p.Orden,
         }).ToList();
-        nuevas.Add(new CategoriaAcceso { Codigo = "VISITANTE", Nombre = "Visitante", FlujoAprobacion = FlujoAnfitrion, ModalidadesPermitidas = ["Unica", "Diaria", "Temporal"], ExigeAnfitrion = true, Orden = 90 });
+        nuevas.Add(new CategoriaAcceso { Codigo = "VISITANTE", Nombre = "Visitante", FlujoAprobacion = FlujoAnfitrion, ModalidadesPermitidas = ["Unica", "Diaria", "Temporal"], ExigeAnfitrion = true, ExigeInvitacion = true, Orden = 90 });
         nuevas.Add(new CategoriaAcceso { Codigo = "RECURRENTE", Nombre = "Acceso recurrente", FlujoAprobacion = FlujoSeguridad, ModalidadesPermitidas = ["Recurrente", "Permanente"], ExigeAnfitrion = true, Orden = 91 });
         foreach (var c in nuevas.DistinctBy(x => x.Codigo).Where(x => !existentes.Contains(x.Codigo)))
         {

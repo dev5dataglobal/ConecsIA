@@ -24,7 +24,7 @@ Gestionar [[Visita|visitas]] como episodios distintos de la [[Autorización]]: l
 | ID | Historia | Tamaño | Estado | Bloqueada por |
 |---|---|---|---|---|
 | HU-028 | Visita ocasional desde recepción | M | Bloqueada parcial | D-04 (cuándo se exige autorización) |
-| HU-029 | Preautorización e invitación | M | Lista para refinar | D-12 (envío por correo), D-05 |
+| HU-029 | Preautorización e invitación | M | **Implementado 2026-12-07** ([[Preautorizaciones e invitaciones]]) | D-77..D-83 |
 
 ---
 
@@ -94,6 +94,9 @@ Cumple la [[PLAN-DE-TRABAJO#Definition of Done general|DoD general]] y además:
 ---
 
 ## HU-029 Preautorización e invitación
+
+> [!note] Implementado 2026-12-07
+> Implementada sobre el registro de acceso unificado ([[ADR-037 Preautorizaciones e invitaciones]]), no sobre la «visita esperada» que describe el refinamiento original de abajo (anterior a [[ADR-029 Registro de acceso unificado]]). Detalle y verificación: [[Preautorizaciones e invitaciones]].
 
 **Como** usuario facultado (anfitrión/autorizador) **quiero** preautorizar a un visitante y generar su invitación **para** que al llegar recepción recupere la visita esperada sin volver a capturar datos.
 

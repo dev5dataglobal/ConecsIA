@@ -22,7 +22,7 @@ public sealed partial class AccesosController
     {
         var sede = await Db.Autorizaciones.AsNoTracking().Where(x => x.IdAutorizacion == id).Select(x => (int?)x.IdSede).SingleOrDefaultAsync(ct);
         if (sede is null || !EnAlcance(await SedesAlcanceAsync(ct), sede.Value)) return NoEncontrado("El registro de acceso no existe o no está en tu alcance.");
-        var filas = await Db.NotificacionesAcceso.AsNoTracking().Where(x => x.IdAutorizacion == id)
+        var filas = await Db.NotificacionesAcceso.AsNoTracking().Where(x => x.IdAutorizacion == id && !x.Tipo.StartsWith("Invitacion"))
             .OrderByDescending(x => x.IdNotificacionAcceso).Take(20).ToListAsync(ct);
         return Ok(filas.Select(Proyectar));
     }
@@ -39,7 +39,8 @@ public sealed partial class AccesosController
         if (registro.Estado != ReglasAcceso.Aprobada) return Conflicto($"Solo se reenvía el correo de accesos aprobados; este está {registro.Estado.ToLowerInvariant()}.");
         var zona = await Db.Sedes.Where(x => x.IdSede == registro.IdSede).Select(x => x.ZonaHoraria).SingleAsync(ct);
         if (ReglasAutorizacion.Vencio(registro, ReglasAutorizacion.HoraLocal(DateTime.UtcNow, zona))) return Conflicto("El acceso ya venció: no tiene sentido reenviar su código.");
-        if (await Db.NotificacionesAcceso.AnyAsync(x => x.IdAutorizacion == id && x.Estado == "Pendiente", ct))
+        if (!await notificador.InvitacionHabilitaAsync(registro, ct)) return Conflicto("El visitante aún no ha aceptado la invitación: el código QR se envía cuando la acepte.");
+        if (await Db.NotificacionesAcceso.AnyAsync(x => x.IdAutorizacion == id && x.Estado == "Pendiente" && !x.Tipo.StartsWith("Invitacion"), ct))
             return Conflicto("Ya hay un envío de correo en curso para este acceso. Espera a que termine.");
 
         await notificador.RevocarCredencialesAsync(registro, CredencialesQrService.MotivoReemplazado, ct);
@@ -59,7 +60,7 @@ public sealed partial class AccesosController
     /// <response code="200">Resultado de la validación (ACTIVO o INACTIVO con motivo).</response>
     /// <response code="403">El acceso es de una sede fuera de tu alcance.</response>
     [HttpPost("validar-qr")]
-    [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Anadir)]
+    [RequiereModulo(AccionModulo.Anadir, CodigosModulo.Registro)]
     public async Task<ActionResult<ValidacionQrDto>> ValidarQr([FromBody] ValidacionQrEntrada request, CancellationToken ct)
     {
         var dispositivo = Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua[..Math.Min(ua.Length, 300)] : null;
@@ -126,7 +127,7 @@ public sealed partial class AccesosController
 
     private static NotificacionAccesoDto Proyectar(NotificacionAcceso n) => new()
     {
-        IdNotificacionAcceso = n.IdNotificacionAcceso, Tipo = n.Tipo, Estado = n.Estado, Destino = EnmascararCorreo(n.Destino), Intentos = n.Intentos,
+        IdNotificacionAcceso = n.IdNotificacionAcceso, Tipo = n.Tipo, Estado = n.Estado, Destino = EnmascararCorreo(n.Destino), RolDestinatario = n.RolDestinatario, Intentos = n.Intentos,
         UltimoError = n.UltimoError, CreadoEn = n.CreadoEn, EnviadoEn = n.EnviadoEn,
     };
 

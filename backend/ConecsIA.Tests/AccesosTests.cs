@@ -367,9 +367,58 @@ public sealed class AccesosTests(ApiFactory api) : IClassFixture<ApiFactory>, IA
 
         var historial = await Leer(await porteria.GetAsync($"/api/accesos/historial?idPersona={persona}"), HttpStatusCode.OK);
         Assert.Equal(5, historial.GetProperty("total").GetInt32()); // Denegada (pendiente), entrada, salida, salida repetida denegada, entrada denegada (consumido).
-        var csv = await porteria.GetAsync($"/api/accesos/historial/exportar?idPersona={persona}");
-        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
-        Assert.Contains("Entrada", await csv.Content.ReadAsStringAsync());
+        // La exportación es el reporte PDF (ADR-034): mismos movimientos que el listado filtrado. El CSV se retiró.
+        var reporte = await Leer(await porteria.GetAsync($"/api/accesos/historial/reporte?idPersona={persona}"), HttpStatusCode.OK);
+        Assert.Equal(5, reporte.GetProperty("registros").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await porteria.GetAsync($"/api/accesos/historial/exportar?idPersona={persona}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Historial_combina_placa_parcial_y_dias_locales_de_la_sede_y_el_reporte_pdf_trae_marca_filtros_y_queda_auditado()
+    {
+        var admin = await Cliente("admin");
+        var ciudad = await api.ScalarAsync<int>("SELECT min(id_ciudad) FROM ciudad");
+        var sede = await api.ScalarAsync<int>("INSERT INTO sede (id_organizacion, id_ciudad, nombre, zona_horaria, activo) VALUES (@p0, @p1, 'Sede Bogotá', 'America/Bogota', true) RETURNING id_sede", _orgA, ciudad);
+        var area = await api.ScalarAsync<int>("INSERT INTO area (id_organizacion, id_sede, nombre, es_comun_zona_empresarial, activo) VALUES (@p0, @p1, 'Recepción', false, true) RETURNING id_area", _orgA, sede);
+        var punto = await api.ScalarAsync<int>("INSERT INTO punto_acceso (id_organizacion, id_sede, nombre, modo_acceso, activo, creado_en) VALUES (@p0, @p1, 'Portería BOG', 'Ambos', true, now()) RETURNING id_punto_acceso", _orgA, sede);
+        var persona = await PersonaAsync(admin);
+        var vehiculo = await VehiculoDeAsync(persona, "HQ");
+        var placa = $"HQ{_sufijo[..4].ToUpperInvariant()}";
+        var id = await Crear(admin, Registro(persona, _catVisitante, "Diaria", ("idSede", sede), ("idArea", area),
+            ("objetos", new[] { new { tipoObjeto = "Vehiculo", idObjeto = vehiculo } })));
+        // Pendiente: la entrada se niega y queda como movimiento del historial.
+        await Leer(await Movimiento(admin, $"/api/accesos/{id}/entrada", punto), HttpStatusCode.Conflict);
+        // 03:00 UTC del 10 de enero = 22:00 del 9 de enero en Bogotá: pertenece al día local 9.
+        await api.EjecutarAsync("UPDATE movimiento_acceso SET ocurrido_en = '2026-01-10T03:00:00Z' WHERE id_autorizacion = @p0", id);
+
+        // Placa parcial, en minúsculas y con espacios; «hasta» incluye el día local completo.
+        var parcial = Uri.EscapeDataString($" {placa[..3].ToLowerInvariant()} {placa[3..].ToLowerInvariant()} ");
+        var dia9 = await Leer(await admin.GetAsync($"/api/accesos/historial?placa={parcial}&desde=2026-01-09&hasta=2026-01-09"), HttpStatusCode.OK);
+        Assert.Equal(1, dia9.GetProperty("total").GetInt32());
+        var fila = dia9.GetProperty("registros")[0];
+        Assert.Equal("America/Bogota", fila.GetProperty("zonaHoraria").GetString());
+        Assert.Contains(fila.GetProperty("vehiculos").EnumerateArray(), v => v.GetString() == placa);
+        // El día 10 (UTC) no lo incluye; otra placa tampoco.
+        Assert.Equal(0, (await Leer(await admin.GetAsync($"/api/accesos/historial?placa={parcial}&desde=2026-01-10"), HttpStatusCode.OK)).GetProperty("total").GetInt32());
+        Assert.Equal(0, (await Leer(await admin.GetAsync($"/api/accesos/historial?placa=ZZ9{_sufijo[..4]}&desde=2026-01-09&hasta=2026-01-09"), HttpStatusCode.OK)).GetProperty("total").GetInt32());
+        // Rango invertido: error explícito (listado y reporte).
+        await Leer(await admin.GetAsync("/api/accesos/historial?desde=2026-01-10&hasta=2026-01-09"), HttpStatusCode.BadRequest);
+        await Leer(await admin.GetAsync("/api/accesos/historial/reporte?desde=2026-01-10&hasta=2026-01-09"), HttpStatusCode.BadRequest);
+
+        var reporte = await Leer(await admin.GetAsync($"/api/accesos/historial/reporte?placa={parcial}&desde=2026-01-09&hasta=2026-01-09&idSede={sede}"), HttpStatusCode.OK);
+        Assert.Equal($"Org A {_sufijo}", reporte.GetProperty("organizacion").GetString());
+        Assert.Equal(1, reporte.GetProperty("registros").GetArrayLength());
+        var filtros = reporte.GetProperty("filtros").EnumerateArray().ToDictionary(f => f.GetProperty("etiqueta").GetString()!, f => f.GetProperty("valor").GetString());
+        Assert.Equal("09/01/2026", filtros["Fecha inicial"]);
+        Assert.Equal("09/01/2026", filtros["Fecha final"]);
+        Assert.Equal(placa, filtros["Placa"]);
+        Assert.Equal("Sede Bogotá", filtros["Sede"]);
+        Assert.Equal(Correo("admin"), reporte.GetProperty("generadoPor").GetString());
+        Assert.Equal(1, await api.ScalarAsync<long>(
+            "SELECT count(*) FROM auditoria WHERE id_organizacion = @p0 AND accion = 'ExportarHistorial' AND valor_nuevo LIKE '%PDF%'", _orgA));
+        // Otra organización no ve estos movimientos.
+        var otra = await Cliente("adminb");
+        Assert.Equal(0, (await Leer(await otra.GetAsync($"/api/accesos/historial?placa={parcial}"), HttpStatusCode.OK)).GetProperty("total").GetInt32());
     }
 
     [Fact]
@@ -591,5 +640,68 @@ public sealed class AccesosTests(ApiFactory api) : IClassFixture<ApiFactory>, IA
         Assert.NotNull(ReglasAcceso.Normalizar("Recurrente", new(2026, 11, 2), null, null, null, [], false, lunes).Error);
         Assert.NotNull(ReglasAcceso.Normalizar("Unica", new(2026, 11, 2), null, null, null, [new(1, new(8, 0), new(9, 0))], false, lunes).Error);
         Assert.Null(ReglasAcceso.Normalizar("Recurrente", new(2026, 11, 2), null, null, null, [], true, lunes).Error);
+    }
+
+    // ---------- Gestionar acceso desde Personas ----------
+
+    [Fact]
+    public async Task Gestionar_acceso_dice_si_la_persona_tiene_registro_activo_y_no_permite_duplicarlo()
+    {
+        var admin = await Cliente("admin");
+        var persona = await PersonaAsync(admin);
+
+        // Sin registros: se abre en modo creación.
+        var sin = await Leer(await admin.GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, sin.GetProperty("idAutorizacion").ValueKind);
+        Assert.Equal(0, sin.GetProperty("total").GetInt32());
+
+        // Con un registro pendiente: se devuelve ese registro.
+        var pendiente = await Crear(admin, Registro(persona, _catVisitante, "Temporal", ("fechaFin", EnDias(2)), ("horaInicio", "00:00:00"), ("horaFin", "23:59:59")));
+        var con = await Leer(await admin.GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(pendiente, con.GetProperty("idAutorizacion").GetInt32());
+        Assert.Equal(1, con.GetProperty("total").GetInt32());
+
+        // Gestionarlo no crea otro: un segundo registro que se cruza en la misma sede y destino se rechaza.
+        await Leer(await admin.PostAsJsonAsync("/api/accesos", Registro(persona, _catVisitante, "Diaria")), HttpStatusCode.Conflict);
+        Assert.Equal(1, await api.ScalarAsync<long>("SELECT count(*) FROM autorizacion WHERE id_persona = @p0", persona));
+
+        // Con uno aprobado en otra sede, el aprobado va primero; el pendiente sigue en la lista de activos.
+        var aprobado = await Crear(admin, Registro(persona, _catAutomatica, "Temporal", ("idSede", _sedeA2), ("idArea", _areaA2), ("fechaFin", EnDias(1)), ("horaInicio", "00:00:00"), ("horaFin", "23:59:59")));
+        var dos = await Leer(await admin.GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(aprobado, dos.GetProperty("idAutorizacion").GetInt32());
+        Assert.Equal([aprobado, pendiente], dos.GetProperty("activos").EnumerateArray().Select(x => x.GetInt32()).ToArray());
+
+        // Cancelado o rechazado ya no cuenta como activo: se puede crear uno nuevo.
+        await Leer(await Decidir(admin, pendiente, "rechazar", "No asiste"), HttpStatusCode.OK);
+        await Leer(await Decidir(admin, aprobado, "cancelar", "Cambio de planes"), HttpStatusCode.OK);
+        var cerrados = await Leer(await admin.GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, cerrados.GetProperty("idAutorizacion").ValueKind);
+        Assert.Equal(2, cerrados.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Gestionar_acceso_ignora_vencidos_y_agotados_y_respeta_alcance_y_organizacion()
+    {
+        var admin = await Cliente("admin");
+        var persona = await PersonaAsync(admin);
+        // Único ya consumido: no es activo.
+        var unico = await Crear(admin, Registro(persona, _catAutomatica, "Unica"));
+        await api.EjecutarAsync("UPDATE autorizacion SET ingresos_consumidos = 1 WHERE id_autorizacion = @p0", unico);
+        // Vencido ayer en otra sede: tampoco.
+        var vencido = await Crear(admin, Registro(persona, _catAutomatica, "Temporal", ("idSede", _sedeA2), ("idArea", _areaA2), ("fechaFin", EnDias(1)), ("horaInicio", "00:00:00"), ("horaFin", "23:59:59")));
+        await api.EjecutarAsync("UPDATE autorizacion SET fecha_inicio = current_date - 3, fecha_fin = current_date - 1 WHERE id_autorizacion = @p0", vencido);
+        var r = await Leer(await admin.GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, r.GetProperty("idAutorizacion").ValueKind);
+        Assert.Equal(2, r.GetProperty("total").GetInt32());
+
+        // La operadora de la sede A2 solo ve lo de su sede.
+        var vigenteA = await Crear(admin, Registro(persona, _catAutomatica, "Temporal", ("fechaFin", EnDias(1)), ("horaInicio", "00:00:00"), ("horaFin", "23:59:59")));
+        var admin2 = await Leer(await admin.GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(vigenteA, admin2.GetProperty("idAutorizacion").GetInt32());
+        var operadora = await Leer(await (await Cliente("operadora2")).GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, operadora.GetProperty("idAutorizacion").ValueKind);
+
+        // Otra organización no ve a la persona.
+        await Leer(await (await Cliente("adminb")).GetAsync($"/api/accesos/persona/{persona}"), HttpStatusCode.NotFound);
     }
 }

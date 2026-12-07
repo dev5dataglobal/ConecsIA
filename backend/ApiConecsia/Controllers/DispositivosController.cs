@@ -36,11 +36,18 @@ public sealed class DispositivosController(
     [RequiereModulo(CodigosModulo.Dispositivos, AccionModulo.Anadir)]
     public async Task<ActionResult<TipoDispositivoDto>> CrearTipo([FromBody] TipoDispositivoEntrada request, CancellationToken ct)
     {
-        var nombre = request.Nombre.Trim();
+        var nombre = ReglasDispositivo.NormalizarNombreTipo(request.Nombre);
         if (nombre.Length == 0) return Invalido("El nombre es obligatorio.");
+        // Coincidencia sin distinguir mayúsculas ni espacios: se informa el tipo existente para que el cliente lo seleccione.
+        if (await TipoCoincidenteAsync(nombre, 0, ct) is { } existente) return TipoDuplicado(existente);
         var tipo = new TipoDispositivo { IdOrganizacion = OrganizacionActiva, Nombre = nombre, Descripcion = Limpiar(request.Descripcion), Activo = true };
         Db.TiposDispositivo.Add(tipo);
-        if (!await GuardarAsync(ct)) return Conflicto("Ya existe un tipo de dispositivo con ese nombre.");
+        // Alta concurrente del mismo nombre: el índice único sobre nombre_normalizado rechaza la segunda.
+        if (!await GuardarAsync(ct))
+        {
+            Db.ChangeTracker.Clear();
+            return await TipoCoincidenteAsync(nombre, 0, ct) is { } ganador ? TipoDuplicado(ganador) : Conflicto("Ya existe un tipo de dispositivo con ese nombre.");
+        }
         Auditar(OrganizacionActiva, "CrearTipo", "TipoDispositivo", tipo.IdTipoDispositivo.ToString(), null, new { tipo.Nombre, tipo.Descripcion });
         await Db.SaveChangesAsync(ct);
         return Created($"/api/dispositivos/tipos/{tipo.IdTipoDispositivo}", ATipoDto(tipo));
@@ -52,8 +59,9 @@ public sealed class DispositivosController(
     {
         var tipo = await Db.TiposDispositivo.SingleOrDefaultAsync(x => x.IdTipoDispositivo == idTipo, ct);
         if (tipo is null) return NoEncontrado("El tipo de dispositivo no existe en tu organización.");
-        var nombre = request.Nombre.Trim();
+        var nombre = ReglasDispositivo.NormalizarNombreTipo(request.Nombre);
         if (nombre.Length == 0) return Invalido("El nombre es obligatorio.");
+        if (await TipoCoincidenteAsync(nombre, idTipo, ct) is { } existente) return TipoDuplicado(existente);
         var anterior = new { tipo.Nombre, tipo.Descripcion };
         tipo.Nombre = nombre;
         tipo.Descripcion = Limpiar(request.Descripcion);
@@ -176,6 +184,23 @@ public sealed class DispositivosController(
     }
 
     private static object Resumen(Dispositivo x) => new { x.IdPersonaResponsable, x.IdTipoDispositivo, x.CodigoIdentificador, x.Serial, x.Marca, x.Modelo, x.Color, x.Activo };
+
+    /// <summary>
+    /// Tipo de la organización activa con el mismo nombre normalizado (misma expresión que la columna generada y su índice
+    /// único), excluyendo <paramref name="excluir"/>. El filtro de organización del contexto se aplica sobre la consulta.
+    /// </summary>
+    private Task<TipoDispositivo?> TipoCoincidenteAsync(string nombre, int excluir, CancellationToken ct) =>
+        Db.TiposDispositivo.FromSqlInterpolated($@"SELECT * FROM public.tipo_dispositivo WHERE nombre_normalizado = upper(regexp_replace(btrim({nombre}), '\s+', ' ', 'g'))")
+            .AsNoTracking().Where(x => x.IdTipoDispositivo != excluir).FirstOrDefaultAsync(ct);
+
+    /// <summary>409 con el tipo existente en <c>tipoExistente</c>, para que el cliente lo seleccione en lugar de duplicarlo.</summary>
+    private ObjectResult TipoDuplicado(TipoDispositivo existente)
+    {
+        var problema = ProblemDetailsFactory.CreateProblemDetails(HttpContext, StatusCodes.Status409Conflict, "Conflicto",
+            detail: $"Ya existe el tipo de dispositivo «{existente.Nombre}»{(existente.Activo ? "" : ", inactivo")}.");
+        problema.Extensions["tipoExistente"] = ATipoDto(existente);
+        return new ObjectResult(problema) { StatusCode = StatusCodes.Status409Conflict };
+    }
 
     private static TipoDispositivoDto ATipoDto(TipoDispositivo x) => new() { IdTipoDispositivo = x.IdTipoDispositivo, Nombre = x.Nombre, Descripcion = x.Descripcion, Activo = x.Activo };
 

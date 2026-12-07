@@ -4,6 +4,12 @@
  * Todo color, radio, sombra y espaciado de la interfaz sale de aquí. Para cambiar la identidad
  * (color institucional, bordes, sombras) basta con editar este archivo.
  * Capas:  1) paleta institucional  2) tokens semánticos (--ui-*)  3) estados  4) forma y movimiento.
+ *
+ * Identidad (2026-12-04): la paleta institucional manda — morado, lila, lima y noche violeta.
+ * Superficies claras con tinte lavanda, lateral noche con degradado de marca, lima como acento de
+ * estado y de énfasis. Del rediseño 2026-12-03 (método unslop, @heydamir, CC BY 4.0) se conservan:
+ * rejilla de 4 px, pesos 400–600, sentence case, mono para horas/códigos (`.ui-sello`) y movimiento
+ * sin bucles decorativos.
  * Contraste: el gris institucional (#838383) queda para bordes/íconos/texto grande; el texto
  * secundario usa --ui-texto-3 (AA sobre blanco).
  */
@@ -19,6 +25,7 @@
 
   /* Derivados tonales (hover, fondos suaves, bordes) */
   --marca-morado-hover: #5641c4;
+  --marca-morado-claro: #7b66ea;
   --marca-morado-hondo: #3a2a9c;
   --marca-noche: #261b6b;
   --marca-noche-2: #1d1452;
@@ -29,18 +36,24 @@
   /* 2 · Tokens semánticos de interfaz */
   --ui-violeta: var(--marca-morado);
   --ui-violeta-2: var(--marca-morado-hover);
+  --ui-violeta-tinta: var(--marca-morado-hover); /* morado como texto sobre claro (AA) */
   --ui-violeta-tenue: var(--marca-lila-tenue);
   --ui-violeta-borde: var(--marca-lila-borde);
   --ui-violeta-claro: var(--marca-lila);
   --ui-lima: var(--marca-lima);
   --ui-lima-tinta: var(--marca-lima-tinta);
 
+  /* Noche violeta: lateral, bandas y héroes oscuros (escalones de superficie) */
   --ui-noche: var(--marca-noche);
   --ui-noche-2: var(--marca-noche-2);
+  --ui-noche-3: #2f2380; /* tarjeta sobre noche */
+  --ui-noche-4: #3b2d96; /* elevado / fila activa sobre noche */
   --ui-noche-borde: rgb(255 255 255 / 0.1);
   --ui-noche-texto: #f3f1ff;
   --ui-noche-tenue: #bdb6e6;
+  --ui-noche-apagado: #9c94d2;
 
+  /* Claro con tinte lavanda */
   --ui-fondo: #f5f3fd;
   --ui-superficie: var(--marca-blanco);
   --ui-superficie-2: #faf9fe;
@@ -66,22 +79,50 @@
   --ui-verde: var(--ui-exito);
 
   /* 4 · Forma, sombras y movimiento */
-  --ui-radio-sm: 0.65rem;
-  --ui-radio: 1rem;
-  --ui-radio-lg: 1.5rem;
+  --ui-radio-xs: 6px;  /* etiquetas, teclas */
+  --ui-radio-sm: 10px; /* controles, filas, botones */
+  --ui-radio: 16px;    /* tarjetas */
+  --ui-radio-lg: 20px; /* paneles, diálogos, banners */
   --ui-sombra: 0 1px 2px rgb(38 27 107 / 0.05), 0 10px 28px -14px rgb(38 27 107 / 0.2);
   --ui-sombra-alta: 0 2px 4px rgb(38 27 107 / 0.08), 0 26px 50px -22px rgb(38 27 107 / 0.45);
+  --ui-sombra-boton: 0 1px 0 rgb(255 255 255 / 0.2) inset, 0 6px 16px -8px rgb(86 65 196 / 0.7);
   --ui-foco: 0 0 0 3px rgb(105 83 218 / 0.35);
   --ui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ui-dur-rapida: 140ms;
+  --ui-dur-menu: 180ms;
+  --ui-dur-entrada: 360ms;
   --ui-degradado-marca: linear-gradient(135deg, #7b66ea 0%, var(--marca-morado) 45%, var(--marca-morado-hondo) 100%);
   --ui-degradado-banner: linear-gradient(118deg, #4a37c4 0%, var(--marca-morado) 38%, #3b2aa6 72%, #2e2087 100%);
   --ui-degradado-lateral: linear-gradient(180deg, #33258a 0%, var(--marca-noche) 55%, var(--marca-noche-2) 100%);
+  /* Halo de marca para un único momento por pantalla (banner, hero): violeta arriba, lima abajo. */
+  --ui-halo-marca:
+    radial-gradient(60% 90% at 88% 0%, rgb(156 139 231 / 0.45), transparent 70%),
+    radial-gradient(40% 70% at 0% 110%, rgb(213 243 121 / 0.16), transparent 70%);
 
-  /* Escala de espaciado (referencia para componentes nuevos) */
+  /* Tipografía */
+  --ui-fuente: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ui-fuente-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  /* Escala de espaciado (rejilla de 4 px) */
   --ui-esp-1: 0.25rem;
   --ui-esp-2: 0.5rem;
   --ui-esp-3: 0.75rem;
   --ui-esp-4: 1rem;
   --ui-esp-5: 1.5rem;
   --ui-esp-6: 2rem;
+  --ui-esp-7: 3rem;
+  --ui-esp-8: 4rem;
+}
+
+/* Firma: sello de hora / código en mono, con cifras tabulares. */
+.ui-sello {
+  font-family: var(--ui-fuente-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--ui-texto-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }

@@ -2,8 +2,8 @@
 tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
-relacionados: [RF-09, RF-10, D-06, D-18, D-34, D-40, D-41, D-42, ADR-007, ADR-008, ADR-009, ADR-024]
-actualizado: 2026-11-11
+relacionados: [RF-09, RF-10, RF-12, ADR-037, D-06, D-18, D-34, D-40, D-41, D-42, ADR-007, ADR-008, ADR-009, ADR-024]
+actualizado: 2026-12-07
 tags: [conecsia, modulo, autorizaciones, control-accesos]
 ---
 
@@ -11,8 +11,16 @@ tags: [conecsia, modulo, autorizaciones, control-accesos]
 
 Solicitud, aprobación y rechazo de [[Autorización|autorizaciones]] de ingreso de **personas ya registradas** en [[Personas]]. Ruta `/control-accesos` (módulo `control_accesos`). Implementado y verificado el 2026-10-28.
 
+> [!note] Preautorizaciones e invitaciones (RF-12, 2026-12-07)
+> Las categorías con *Exige invitación* (Visitante por defecto) generan una invitación que el visitante debe aceptar antes de ingresar; el detalle del registro muestra su estado, inconsistencias y correcciones, y la lista filtra por estado de invitación. Ver [[Preautorizaciones e invitaciones]] y [[ADR-037 Preautorizaciones e invitaciones]].
+
+> [!note] 2026-12-02
+> La validación del QR en portería salió de este módulo: ahora vive en [[Registro]] (grupo Gestión). Entrada, salida, presencia y opciones aceptan cualquiera de los dos módulos.
+
 ## Flujo (Implementado y Verificado)
 1. En [[Personas]] (listado o detalle), **«Gestionar acceso»** navega a `/control-accesos?persona=ID`. Solo aparece con *Control de accesos · Añadir* y persona activa.
+   > [!note] Cambio 2026-12-02 (Implementado, D-67)
+   > «Gestionar acceso» aparece con *Control de accesos · Consultar*. La página consulta `GET /api/accesos/persona/{id}`: si la persona tiene un registro **activo** (Pendiente o Aprobado sin vencer ni agotar, o con la persona dentro) abre **su detalle**; si tiene varios, abre el más relevante y ofrece verlos en el listado; si no tiene, abre la **creación** (solo con ·Añadir). Al crear, si la persona elegida ya tiene un registro activo, el formulario lo avisa y ofrece abrirlo. El servidor sigue rechazando registros que se cruzan en la misma sede y destino.
 2. Se abre «Solicitar acceso» con la persona precargada: no se busca ni se crea otra vez (verificado: un solo registro por documento).
 3. Se elige el **tipo de autorización**; el formulario muestra solo sus campos y el servidor ignora los demás.
 4. Al guardar nace **Pendiente** («Pendiente de aprobación»): no habilita ingresos.
@@ -122,3 +130,11 @@ Decisión: [[ADR-030 Movimientos de vehículos y dispositivos]]. Reglas *Propues
 - Endpoints: `POST /api/accesos/{id}/objetos/{idObjeto}/entrada|salida` (`Idempotency-Key`) y `GET /api/accesos/objetos-dentro`.
 - El anfitrión del formulario se limita a los responsables designados del destino, cuando los hay ([[Sedes]], HU-014).
 - Pendiente: historial y reporte por vehículo o dispositivo; parqueaderos (D-54); conductor distinto del responsable (D-10).
+
+## Reorganización e historial (2026-12-02, Implementado)
+- **Personas** salió de la navegación de Operación: su administración está en [[Registro]] › Personas ([[ADR-033 Navegación por secciones de Registro y Administración]]). `?persona=ID` sigue funcionando con el componente compartido `GestionarAccesoPersona`.
+- **Historial** ([[ADR-034 Reporte PDF del historial de accesos]]): filtros combinables por persona, sede, anfitrión, tipo de movimiento, resultado, **placa** (parcial, normalizada) y **rango de fechas** (días completos en la hora local de cada sede; rango invertido ⇒ 400 y aviso en la UI); atajos Hoy / 7 días / 30 días / Este mes; columna Vehículo con las placas del registro; fechas en la hora local de la sede.
+- **Exportar PDF** reemplaza a Exportar CSV: `GET /api/accesos/historial/reporte` (mismos filtros, máx. 5 000, auditado `ExportarHistorial` con `Formato=PDF`); el navegador compone el PDF con logo y nombre de la organización (marca de la sede si se filtró por una), filtros, fecha de generación, tabla paginada y «Página X de Y». `GET /historial/exportar` se retiró.
+
+## Integración con Vehículos y Dispositivos — 2026-12-02
+Los vehículos y dispositivos del registro se pueden solicitar, aprobar, rechazar, revocar y reenviar también desde [[Vehículos y Dispositivos]]; ambas pantallas usan los mismos métodos del servidor (`SolicitarObjetoAsync`, `DecidirObjetoAsync`) y comparten la caché `['accesos']`, así que un cambio en una se ve en la otra. El detalle muestra «Reenvío de la solicitud revocada #N». Agregar un objeto a un registro **vencido** ahora responde 409 (D-76). Ver [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]].

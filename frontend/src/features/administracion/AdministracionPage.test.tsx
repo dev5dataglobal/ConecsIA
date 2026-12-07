@@ -26,7 +26,7 @@ describe('Administración', () => {
     guardarAccessToken(tokenFalso({ sub: '9', organization_id: '1' }))
     renderApp('/administracion')
 
-    const secciones = await screen.findByRole('navigation', { name: 'Secciones de administración' })
+    const secciones = await screen.findByRole('navigation', { name: 'Secciones de administración' }, { timeout: 5000 })
     expect(await within(secciones).findByRole('link', { name: /Usuarios/ })).toHaveAttribute('aria-current', 'page')
     expect(within(secciones).queryByRole('link', { name: /Organizaciones/ })).not.toBeInTheDocument()
     expect(within(secciones).queryByRole('link', { name: /Perfiles/ })).not.toBeInTheDocument()

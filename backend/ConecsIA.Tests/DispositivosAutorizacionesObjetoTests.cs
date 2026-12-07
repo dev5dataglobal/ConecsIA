@@ -180,6 +180,44 @@ public sealed class DispositivosAutorizacionesObjetoTests(ApiFactory api) : ICla
     }
 
     [Fact]
+    public async Task El_tipo_de_dispositivo_no_se_duplica_por_mayusculas_ni_espacios_y_queda_disponible()
+    {
+        var adminA = await Cliente("admina");
+        var adminB = await Cliente("adminb");
+        var creado = await Leer(await adminA.PostAsJsonAsync("/api/dispositivos/tipos", new { nombre = "  Portátil   de  oficina " }), HttpStatusCode.Created);
+        var id = creado.GetProperty("idTipoDispositivo").GetInt32();
+        // Se guarda recortado y con un solo espacio entre palabras.
+        Assert.Equal("Portátil de oficina", creado.GetProperty("nombre").GetString());
+
+        // Misma palabra con otras mayúsculas o espacios: 409 con el tipo existente para que el cliente lo seleccione.
+        foreach (var variante in new[] { "PORTÁTIL DE OFICINA", "portátil de oficina", " Portátil  de oficina" })
+        {
+            var duplicado = await Leer(await adminA.PostAsJsonAsync("/api/dispositivos/tipos", new { nombre = variante }), HttpStatusCode.Conflict);
+            Assert.Equal(id, duplicado.GetProperty("tipoExistente").GetProperty("idTipoDispositivo").GetInt32());
+        }
+        Assert.Equal(1, await api.ScalarAsync<long>("SELECT count(*) FROM tipo_dispositivo WHERE id_organizacion = @p0", _orgA));
+        Assert.Equal("PORTÁTIL DE OFICINA", await api.ScalarAsync<string>("SELECT nombre_normalizado FROM tipo_dispositivo WHERE id_tipo_dispositivo = @p0", id));
+
+        // Renombrar otro tipo al mismo nombre normalizado también se rechaza.
+        var tablet = await CrearTipoDispositivoAsync(adminA, "Tablet");
+        await Leer(await adminA.PutAsJsonAsync($"/api/dispositivos/tipos/{tablet}", new { nombre = "portátil DE oficina" }), HttpStatusCode.Conflict);
+        // Cambiar solo mayúsculas del propio nombre sí se permite.
+        await Leer(await adminA.PutAsJsonAsync($"/api/dispositivos/tipos/{tablet}", new { nombre = "TABLET" }), HttpStatusCode.OK);
+
+        // El índice único protege el alta concurrente: de varias solicitudes simultáneas solo una crea el tipo.
+        var respuestas = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => adminA.PostAsJsonAsync("/api/dispositivos/tipos", new { nombre = i % 2 == 0 ? "Cámara" : "CÁMARA " })));
+        Assert.Equal(1, respuestas.Count(r => r.StatusCode == HttpStatusCode.Created));
+        Assert.All(respuestas.Where(r => r.StatusCode != HttpStatusCode.Created), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+
+        // Otra organización puede tener su propio tipo con el mismo nombre; y lo creado queda en el catálogo.
+        await Leer(await adminB.PostAsJsonAsync("/api/dispositivos/tipos", new { nombre = "portátil de oficina" }), HttpStatusCode.Created);
+        var tipos = await Leer(await adminA.GetAsync("/api/dispositivos/tipos"), HttpStatusCode.OK);
+        Assert.Contains(tipos.EnumerateArray(), t => t.GetProperty("idTipoDispositivo").GetInt32() == id);
+        // Nombre vacío: 400.
+        await Leer(await adminA.PostAsJsonAsync("/api/dispositivos/tipos", new { nombre = "   " }), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Sin_modulo_de_dispositivos_no_se_gestionan_dispositivos()
     {
         var admin = await Cliente("admina");

@@ -75,7 +75,7 @@ _(vacío)_
 | HU-026 | Cancelar, revocar y vencer autorizaciones | [[EP-07 Autorizaciones]] | F2 | M | Backlog |
 | HU-027 | Evaluador de vigencia de autorización | [[EP-07 Autorizaciones]] | F2 | M | Backlog |
 | HU-028 | Visita ocasional desde recepción | [[EP-08 Visitas]] | F2 | M | En revisión (2026-10-26, [[Visitas]]; decisión de la autorización depende de EP-07; D-04/D-34..D-37) |
-| HU-029 | Preautorización e invitación | [[EP-08 Visitas]] | F2 | M | Backlog |
+| HU-029 | Preautorización e invitación | [[EP-08 Visitas]] | F2 | M | Implementado 2026-12-07 (pruebas automáticas; falta recorrido manual) — [[Preautorizaciones e invitaciones]] |
 | HU-030 | Emitir, rotar e invalidar token QR | [[EP-09 QR]] | F2 | M | Backlog |
 | HU-031 | Leer QR en recepción y mostrar validación | [[EP-09 QR]] | F2 | M | Backlog |
 | HU-032 | Registrar entrada validada | [[EP-10 Entradas y salidas]] | F3 | L | En revisión (2026-10-26, entrada de visitas; D-05/D-06 provisionales) |
@@ -93,9 +93,9 @@ _(vacío)_
 | HU-044 | Dashboard operativo | [[EP-14 Dashboard y reportes]] | F4 | M | Backlog |
 | HU-045 | Reportes Excel y PDF del núcleo | [[EP-14 Dashboard y reportes]] | F4 | L | Backlog |
 | HU-046 | Consulta de auditoría para auditor | [[EP-15 Auditoría consultable]] | F4 | M | Backlog |
-| HU-047 | Registrar vehículos y asociarlos a personas y autorizaciones | [[EP-16 Vehículos]] | F5 | M | En revisión (2026-10-26: persona–vehículo y autorización de ingreso del vehículo con ciclo propio; modelo por validar, D-31) |
+| HU-047 | Registrar vehículos y asociarlos a personas y autorizaciones | [[EP-16 Vehículos]] | F5 | M | En revisión (2026-10-26: persona–vehículo y autorización de ingreso del vehículo con ciclo propio; modelo por validar, D-31; 2026-12-02: módulo [[Vehículos y Dispositivos]] con gestión de solicitudes, ADR-035, D-73..D-76) |
 | HU-048 | Movimientos vehiculares | [[EP-16 Vehículos]] | F5 | M | En revisión (2026-11-11, [[ADR-030 Movimientos de vehículos y dispositivos]]; reglas Propuesta D-57; custodia y parqueaderos D-10/D-54) |
-| HU-049 | Registrar dispositivos externos | [[EP-17 Equipos externos]] | F5 | M | En revisión (2026-10-26: CRUD por persona, tipos, autorización de ingreso; D-17, D-31, D-33) |
+| HU-049 | Registrar dispositivos externos | [[EP-17 Equipos externos]] | F5 | M | En revisión (2026-10-26: CRUD por persona, tipos, autorización de ingreso; D-17, D-31, D-33; 2026-12-02: módulo [[Vehículos y Dispositivos]], ADR-035) |
 | HU-050 | Movimientos de dispositivos y equipos dentro | [[EP-17 Equipos externos]] | F5 | M | En revisión (2026-11-11, ADR-030; aviso sin cierre automático; custodia D-10) |
 | HU-051 | Plantillas sectoriales completas | [[EP-18 Adaptación sectorial]] | F6 | M | Backlog |
 | HU-052 | Documentación de contratistas y límites de invitados | [[EP-18 Adaptación sectorial]] | F6 | Spike | Bloqueada (D-11) |

@@ -31,6 +31,10 @@ Leyenda: ✅ implementado y verificado localmente (falta CI/PO) · 🟡 parcial 
 | RF-09/10/20 | Autorizaciones, modalidades, trazabilidad | 🟡 | Registro unificado (ADR-029). Siguen abiertas D-04 (quién decide), D-05 (reingresos/cupos), D-06 (nocturnos/festivos) y D-18/D-42 (Permanente) |
 | RF-11 | Visita ocasional | 🟡 | Integrada al registro de acceso; la decisión por responsable designado depende de RF-04 |
 | RF-12 | Preautorización e **invitación** | ❌ | No se envía invitación (`InvitacionEnvioController` es scaffold) y no hay correo de negocio |
+
+> [!note] Actualización 2026-12-07
+> RF-12 quedó implementado: [[Preautorizaciones e invitaciones]] ([[ADR-037 Preautorizaciones e invitaciones]]). La tabla de esta consulta conserva el estado a 2026-11-10.
+
 | RF-13 | Entrada validada | ✅ | `POST /api/accesos/{id}/entrada`: idempotencia, concurrencia y motivos (CA-09, CA-10, CA-12) |
 | RF-14 | Salida | ✅ | `POST /api/accesos/permanencias/{id}/salida` (CA-13). La regularización (HU-035) está bloqueada por D-08 |
 | RF-15 | **QR** | ❌ | Solo el scaffold `TokenQrController`. No hay emisión, lectura ni validación (HU-030/HU-031, ADR-010) |

@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
 relacionados: [ADR-023, ADR-024, ADR-025, ADR-013, RN-10, D-16, D-24, D-25, D-26, D-27, D-28]
-actualizado: 2026-10-26
+actualizado: 2026-12-02
 tags: [conecsia, modulo, administracion]
 ---
 
@@ -53,3 +53,6 @@ Ver [[Zona empresarial]].
 - Búsqueda con retardo, filtro por estado, carga, vacío, 403 distinto del error, confirmación previa a inactivar y aviso de éxito.
 - **Filtro con selector propio (2026-10-26):** `shared/ui/Selector.tsx` (patrón listbox WAI-ARIA): flechas, Inicio/Fin, Enter/Espacio, letra inicial, Escape/Tab cierran sin cerrar el diálogo, clic fuera cierra y el foco vuelve al botón; la opción elegida se marca con ✓. Lo usan los filtros de las cuatro secciones y, desde 2026-10-26, todos los desplegables de la plataforma: tipo, plan y organización superior (Organizaciones), sede (Dashboard) y organización activa (barra superior). Variantes CSS `sel-campo`, `sel-shell` y `sel-oscuro`; estado inválido, marcador gris para «Selecciona…», apertura hacia arriba si no cabe dentro del modal y sin doble apertura dentro de un `<label>`. Ya no quedan `<select>` nativos.
 - El selector de organización aparece en la barra superior solo para el administrador de plataforma.
+
+## Menú de Administración (2026-12-02, Implementado — [[ADR-033 Navegación por secciones de Registro y Administración]])
+El grupo Administración del menú lateral se arma con `SECCIONES` (`features/administracion/secciones.ts`): **Usuarios**, **Perfiles**, **Organizaciones**, **Zonas empresariales**, **Sedes y áreas** (`/administracion/sedes`), **Puntos de acceso** (`/administracion/puntos-acceso`) y **Marca y correo** (`/administracion/marca`). Cada ítem aparece solo si el servidor concede su módulo: `sedes` habilita Sedes y áreas y Puntos de acceso; `organizaciones` habilita Organizaciones y Marca y correo (los mismos módulos que validan los endpoints). Las rutas están protegidas con `RutaModulo` y los endpoints responden 403 sin el módulo. El módulo `sedes` se renombró «Sedes y áreas» y ya no aparece como «Pronto» en Gestión. Permisos separados por opción: [[Decisiones pendientes|D-70]].

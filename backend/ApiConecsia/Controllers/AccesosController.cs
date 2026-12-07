@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using ApiConecsia.Helpers;
 using ApiConecsia.Services;
 using ApiConecsia.Validators;
@@ -30,10 +30,12 @@ public sealed partial class AccesosController(
     IOrganizationContext organizationContext,
     IModuloAccesoService accesos,
     NotificadorAcceso notificador,
-    CarnetService carnets) : AdministracionControllerBase(db, organizationContext, accesos)
+    CarnetService carnets,
+    InvitacionesService invitaciones) : AdministracionControllerBase(db, organizationContext, accesos)
 {
     private const string Entidad = "Autorizacion";
     private const string EntidadObjeto = "AutorizacionObjeto";
+    private const string EntidadInvitacion = "InvitacionAcceso";
     private static readonly DateOnly SinFin = new(9999, 12, 31);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -49,7 +51,7 @@ public sealed partial class AccesosController(
     public async Task<ActionResult<PaginaRegistrosAccesoDto>> Listar(
         [FromQuery] string? buscar, [FromQuery] string? estado, [FromQuery] int? idCategoria, [FromQuery] int? idSede, [FromQuery] int? idArea,
         [FromQuery] int? idAnfitrion, [FromQuery] string? modalidad, [FromQuery] DateOnly? desde, [FromQuery] DateOnly? hasta,
-        [FromQuery] int pagina = 1, [FromQuery] int tamano = 20, CancellationToken ct = default)
+        [FromQuery] string? estadoInvitacion = null, [FromQuery] int pagina = 1, [FromQuery] int tamano = 20, CancellationToken ct = default)
     {
         pagina = Math.Max(1, pagina);
         tamano = Math.Clamp(tamano, 1, 100);
@@ -68,6 +70,13 @@ public sealed partial class AccesosController(
         if (Limpiar(modalidad) is { } m) query = query.Where(a => a.Modalidad == m);
         if (desde is DateOnly d) query = query.Where(a => a.FechaFin == null || a.FechaFin >= d);
         if (hasta is DateOnly h) query = query.Where(a => a.FechaInicio <= h);
+        // RF-12: «Todas» = registros con invitación; un estado concreto filtra por el persistido (las vencidas se sincronizan antes).
+        if (Limpiar(estadoInvitacion) is { } ei)
+        {
+            if (ei != "Todas" && !ReglasInvitacion.Todos.Contains(ei)) return Invalido("El estado de invitación no es válido.");
+            await SincronizarVencidasAsync(ct);
+            query = query.Where(a => Db.InvitacionesAcceso.Any(i => i.IdAutorizacion == a.IdAutorizacion && (ei == "Todas" || i.Estado == ei)));
+        }
 
         var total = await query.CountAsync(ct);
         var ids = await query.OrderByDescending(a => a.CreadoEn).ThenByDescending(a => a.IdAutorizacion)
@@ -87,7 +96,7 @@ public sealed partial class AccesosController(
 
     /// <summary>Opciones del formulario: categorías activas, sedes y destinos del alcance, anfitriones, puntos y parámetros.</summary>
     [HttpGet("opciones")]
-    [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Consultar)]
+    [RequiereModulo(AccionModulo.Consultar, CodigosModulo.ControlAccesos, CodigosModulo.Registro)]
     public async Task<ActionResult<OpcionesAccesoDto>> Opciones(CancellationToken ct)
     {
         var alcance = await SedesAlcanceAsync(ct);
@@ -148,6 +157,15 @@ public sealed partial class AccesosController(
         if (!await Db.Areas.AnyAsync(x => x.IdArea == request.IdArea && x.IdSede == sede.IdSede && x.Activo, ct))
             return Invalido("El destino no pertenece a la sede o está inactivo.");
         if (await ValidarResponsableAsync(request.IdArea, request.IdMembresiaResponsable, ct) is { } responsable) return Invalido(responsable);
+        // RF-12: la categoría exige invitación => el visitante debe poder recibirla y la visita debe tener motivo y horario.
+        if (categoria.ExigeInvitacion)
+        {
+            if (!NotificadorAcceso.CorreoValido(persona.Correo))
+                return Invalido("El visitante necesita un correo electrónico válido para recibir la invitación. Actualízalo en sus datos de persona.");
+            if (Limpiar(request.Motivo) is null) return Invalido("Indique el motivo de la visita.");
+            if (request.Modalidad is ReglasAutorizacion.Unica or ReglasAutorizacion.Diaria && (request.HoraInicio is null || request.HoraFin is null))
+                return Invalido("Indique la hora de inicio y de finalización de la visita.");
+        }
 
         var local = ReglasAutorizacion.HoraLocal(DateTime.UtcNow, sede.ZonaHoraria);
         var (condiciones, invalida) = ReglasAcceso.Normalizar(request.Modalidad!, request.FechaInicio, request.FechaFin, request.HoraInicio, request.HoraFin,
@@ -216,7 +234,15 @@ public sealed partial class AccesosController(
             new { Resumen = Resumen(registro), Categoria = categoria.Codigo, Franjas = condiciones.Franjas, Objetos = objetos.Count });
         if (automatico) Auditar(OrganizacionActiva, "AprobarPorPolitica", Entidad, registro.IdAutorizacion.ToString(), null, new { categoria.Codigo, categoria.FlujoAprobacion });
         // Aprobación automática: el correo con el QR se encola en la misma transacción (outbox) y lo envía el proceso de fondo.
-        if (automatico) await notificador.EncolarAsync(registro, NotificadorAcceso.Aprobado, idUsuario, ct);
+        // Con invitación (RF-12) el QR no sale aquí: lo encola la aceptación del visitante.
+        if (automatico && !categoria.ExigeInvitacion) await notificador.EncolarAsync(registro, NotificadorAcceso.Aprobado, idUsuario, ct);
+        // RF-12: invitación al visitante (outbox, misma transacción). El QR solo sale cuando la acepte.
+        if (categoria.ExigeInvitacion)
+        {
+            var invitacion = await invitaciones.CrearAsync(registro, persona, idUsuario, ct);
+            Auditar(OrganizacionActiva, "CrearInvitacion", EntidadInvitacion, registro.IdAutorizacion.ToString(), null,
+                new { invitacion.IdInvitacion, invitacion.Estado, Correo = EnmascararCorreo(invitacion.CorreoDestino) });
+        }
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return Created($"/api/accesos/{registro.IdAutorizacion}", (await ProyectarAsync([registro.IdAutorizacion], detalle: true, ct)).Single());
@@ -259,6 +285,8 @@ public sealed partial class AccesosController(
             var zona = await Db.Sedes.Where(x => x.IdSede == registro.IdSede).Select(x => x.ZonaHoraria).SingleAsync(ct);
             if (ReglasAutorizacion.Vencio(registro, ReglasAutorizacion.HoraLocal(DateTime.UtcNow, zona))) return Conflicto("El registro venció antes de aprobarse: crea uno nuevo con fechas vigentes.");
             if (!await Db.Personas.AnyAsync(x => x.IdPersona == registro.IdPersona && x.Activo, ct)) return Conflicto("No se puede aprobar: la persona está inactiva.");
+            if (await Db.InvitacionesAcceso.AnyAsync(x => x.IdAutorizacion == id && x.Estado == ReglasInvitacion.Rechazada, ct))
+                return Conflicto("No se puede aprobar: el visitante rechazó la invitación.");
         }
 
         // Aprobación general: además de la persona se aprueban los vehículos y dispositivos pendientes. Exige el mismo permiso que
@@ -311,8 +339,11 @@ public sealed partial class AccesosController(
             return Conflicto("Otro usuario cambió este registro al mismo tiempo. Consulta su estado actual.");
         }
         // Correo con QR (aprobar) o baja inmediata del QR y aviso (revocar/cancelar): misma transacción que la decisión.
+        // RF-12: rechazar, revocar o cancelar cierra la invitación y avisa al visitante y al responsable (sin duplicar el aviso de revocación).
+        var conInvitacion = accion is "Rechazar" or "Revocar" or "Cancelar"
+            && await invitaciones.CancelarPorRegistroAsync(registro, accion, motivo, registro.IdUsuarioDecide!.Value, ct);
         if (accion == "Aprobar") await notificador.EncolarAsync(registro, NotificadorAcceso.Aprobado, registro.IdUsuarioDecide, ct);
-        else if (accion is "Revocar" or "Cancelar") await notificador.ProcesarBajaAsync(registro, accion, registro.IdUsuarioDecide, ct);
+        else if (accion is "Revocar" or "Cancelar") await notificador.ProcesarBajaAsync(registro, accion, registro.IdUsuarioDecide, ct, avisar: !conInvitacion);
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());
@@ -369,25 +400,8 @@ public sealed partial class AccesosController(
     [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Anadir)]
     public async Task<ActionResult<RegistroAccesoDto>> AgregarObjeto(int id, [FromBody] ObjetoAccesoEntrada request, CancellationToken ct)
     {
-        var registro = await Db.Autorizaciones.AsNoTracking().SingleOrDefaultAsync(x => x.IdAutorizacion == id, ct);
-        if (registro is null || !EnAlcance(await SedesAlcanceAsync(ct), registro.IdSede)) return NoEncontrado("El registro de acceso no existe o no está en tu alcance.");
-        if (registro.Estado is not (Pendiente or Aprobada)) return Conflicto($"No se agregan objetos a un registro {registro.Estado.ToLowerInvariant()}.");
-        var modulo = request.TipoObjeto == "Vehiculo" ? CodigosModulo.Vehiculos : CodigosModulo.Dispositivos;
-        if (!((await AccesosPropiosAsync(ct)).TryGetValue(modulo, out var acciones) && acciones.Anadir)) return Prohibido("Tu perfil no puede autorizar este tipo de objeto.");
-        var categoria = await Db.CategoriasAcceso.AsNoTracking().SingleOrDefaultAsync(x => x.IdCategoriaAcceso == registro.IdCategoriaAcceso, ct);
-        if (categoria is not null && !(request.TipoObjeto == "Vehiculo" ? categoria.PermiteVehiculos : categoria.PermiteDispositivos))
-            return Invalido($"La categoría «{categoria.Nombre}» no admite este tipo de objeto.");
-        if (await ValidarObjetoAsync(request.TipoObjeto!, registro.IdPersona, request.IdObjeto!.Value, ct) is { } error) return Invalido(error);
-        if (await Db.AutorizacionesObjeto.AnyAsync(x => x.IdAutorizacion == id && x.TipoObjeto == request.TipoObjeto
-                && (x.IdVehiculo == request.IdObjeto || x.IdDispositivo == request.IdObjeto) && (x.Estado == Pendiente || x.Estado == Aprobada), ct))
-            return Conflicto("El objeto ya está en este registro de acceso.");
-
-        var objeto = NuevoObjeto(registro, request.TipoObjeto!, request.IdObjeto.Value, automatico: false, User.IdUsuario()!.Value, DateTime.UtcNow);
-        Db.AutorizacionesObjeto.Add(objeto);
-        await Db.SaveChangesAsync(ct);
-        RegistrarTransicionObjeto(objeto, null, null);
-        Auditar(OrganizacionActiva, "Solicitar", EntidadObjeto, objeto.IdAutorizacionObjeto.ToString(), null, ResumenObjeto(objeto));
-        await Db.SaveChangesAsync(ct);
+        var (_, error) = await SolicitarObjetoAsync(id, request.TipoObjeto!, request.IdObjeto!.Value, null, null, ct);
+        if (error is not null) return error;
         return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());
     }
 
@@ -395,31 +409,95 @@ public sealed partial class AccesosController(
     [HttpPost("{id:int}/objetos/{idObjeto:int}/aprobar")]
     [RequiereModulo(CodigosModulo.Autorizaciones, AccionModulo.Editar)]
     public Task<ActionResult<RegistroAccesoDto>> AprobarObjeto(int id, int idObjeto, [FromBody] DecisionAccesoEntrada request, CancellationToken ct) =>
-        DecidirObjetoAsync(id, idObjeto, Pendiente, Aprobada, "Aprobar", Limpiar(request.Motivo), ct);
+        DecidirObjetoAsync(id, idObjeto, "Aprobar", request.Motivo, ct);
 
     /// <summary>Rechaza el vehículo o dispositivo (motivo obligatorio); la persona conserva su decisión.</summary>
     [HttpPost("{id:int}/objetos/{idObjeto:int}/rechazar")]
     [RequiereModulo(CodigosModulo.Autorizaciones, AccionModulo.Editar)]
     public Task<ActionResult<RegistroAccesoDto>> RechazarObjeto(int id, int idObjeto, [FromBody] DecisionAccesoEntrada request, CancellationToken ct) =>
-        Limpiar(request.Motivo) is { } motivo
-            ? DecidirObjetoAsync(id, idObjeto, Pendiente, Rechazada, "Rechazar", motivo, ct)
-            : Task.FromResult<ActionResult<RegistroAccesoDto>>(Invalido("Indique el motivo del rechazo."));
+        DecidirObjetoAsync(id, idObjeto, "Rechazar", request.Motivo, ct);
 
     /// <summary>Revoca un vehículo o dispositivo aprobado (motivo obligatorio).</summary>
     [HttpPost("{id:int}/objetos/{idObjeto:int}/revocar")]
     [RequiereModulo(CodigosModulo.Autorizaciones, AccionModulo.Editar)]
     public Task<ActionResult<RegistroAccesoDto>> RevocarObjeto(int id, int idObjeto, [FromBody] DecisionAccesoEntrada request, CancellationToken ct) =>
-        Limpiar(request.Motivo) is { } motivo
-            ? DecidirObjetoAsync(id, idObjeto, Aprobada, Revocada, "Revocar", motivo, ct)
-            : Task.FromResult<ActionResult<RegistroAccesoDto>>(Invalido("Indique el motivo de la revocación."));
+        DecidirObjetoAsync(id, idObjeto, "Revocar", request.Motivo, ct);
 
-    private async Task<ActionResult<RegistroAccesoDto>> DecidirObjetoAsync(int id, int idObjeto, string desde, string hacia, string accion, string? motivo, CancellationToken ct)
+    private async Task<ActionResult<RegistroAccesoDto>> DecidirObjetoAsync(int id, int idObjeto, string accion, string? motivo, CancellationToken ct)
     {
         var objeto = await Db.AutorizacionesObjeto.SingleOrDefaultAsync(x => x.IdAutorizacionObjeto == idObjeto && x.IdAutorizacion == id, ct);
         if (objeto is null || !EnAlcance(await SedesAlcanceAsync(ct), objeto.IdSede)) return NoEncontrado("El objeto no pertenece a este registro o no está en tu alcance.");
-        var modulo = objeto.TipoObjeto == "Vehiculo" ? CodigosModulo.Vehiculos : CodigosModulo.Dispositivos;
+        if (await DecidirObjetoAsync(objeto, accion, motivo, ct) is { } error) return error;
+        return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());
+    }
+
+    // ---------- Núcleo único de solicitudes de vehículos y dispositivos ----------
+    // Control de accesos y los módulos Vehículos y Dispositivos llaman a estos dos métodos: no hay otra forma de crear o
+    // decidir una autorización de objeto, así que reglas, historial y auditoría son los mismos desde cualquier pantalla.
+
+    /// <summary>
+    /// Crea la solicitud (Pendiente) del vehículo o dispositivo dentro del registro de acceso <paramref name="idRegistro"/>.
+    /// Exige el registro Pendiente o Aprobado, vigente y en el alcance; permiso Añadir del módulo del objeto; categoría que
+    /// admita el tipo; persona y objeto activos y asociados; y que el objeto no tenga ya una solicitud activa en ese registro
+    /// (serializado por persona y respaldado por el índice único parcial). <paramref name="anterior"/> = revocada que se reenvía.
+    /// </summary>
+    private async Task<(AutorizacionObjeto? Objeto, ObjectResult? Error)> SolicitarObjetoAsync(
+        int idRegistro, string tipo, int idObjeto, string? motivo, AutorizacionObjeto? anterior, CancellationToken ct)
+    {
+        var registro = await Db.Autorizaciones.AsNoTracking().SingleOrDefaultAsync(x => x.IdAutorizacion == idRegistro, ct);
+        if (registro is null || !EnAlcance(await SedesAlcanceAsync(ct), registro.IdSede)) return (null, NoEncontrado("El registro de acceso no existe o no está en tu alcance."));
+        var modulo = tipo == Vehiculo ? CodigosModulo.Vehiculos : CodigosModulo.Dispositivos;
+        if (!((await AccesosPropiosAsync(ct)).TryGetValue(modulo, out var acciones) && acciones.Anadir))
+            return (null, Prohibido($"Tu perfil no puede solicitar el acceso de {(tipo == Vehiculo ? "vehículos" : "dispositivos")}."));
+        if (registro.Estado is not (Pendiente or Aprobada)) return (null, Conflicto($"No se agregan vehículos ni dispositivos a un registro {registro.Estado.ToLowerInvariant()}."));
+        var zona = await Db.Sedes.Where(x => x.IdSede == registro.IdSede).Select(x => x.ZonaHoraria).SingleAsync(ct);
+        if (ReglasAutorizacion.Vencio(registro, ReglasAutorizacion.HoraLocal(DateTime.UtcNow, zona)))
+            return (null, Conflicto("El registro de acceso ya venció: elige o crea uno vigente."));
+        var categoria = await Db.CategoriasAcceso.AsNoTracking().SingleOrDefaultAsync(x => x.IdCategoriaAcceso == registro.IdCategoriaAcceso, ct);
+        if (categoria is not null && !(tipo == Vehiculo ? categoria.PermiteVehiculos : categoria.PermiteDispositivos))
+            return (null, Invalido($"La categoría «{categoria.Nombre}» no admite {(tipo == Vehiculo ? "vehículos" : "dispositivos")}."));
+        if (await ValidarObjetoAsync(tipo, registro.IdPersona, idObjeto, ct) is { } invalido) return (null, Invalido(invalido));
+
+        await using var transaccion = await Db.Database.BeginTransactionAsync(ct);
+        // Misma clave que la creación del registro: serializa las solicitudes de la persona (doble clic, dos pantallas a la vez).
+        await Db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({-OrganizacionActiva}, {registro.IdPersona})", ct);
+        var existente = await Db.AutorizacionesObjeto.AsNoTracking()
+            .Where(x => x.IdAutorizacion == idRegistro && x.TipoObjeto == tipo && (tipo == Vehiculo ? x.IdVehiculo == idObjeto : x.IdDispositivo == idObjeto)
+                && (x.Estado == Pendiente || x.Estado == Aprobada))
+            .Select(x => new { x.IdAutorizacionObjeto, x.Estado }).FirstOrDefaultAsync(ct);
+        if (existente is not null)
+            return (null, Conflicto($"{(tipo == Vehiculo ? "El vehículo" : "El dispositivo")} ya tiene una solicitud {TextoEstadoObjeto(existente.Estado)} (#{existente.IdAutorizacionObjeto}) en este registro de acceso."));
+        if (anterior is not null && await Db.AutorizacionesObjeto.AnyAsync(x => x.IdAutorizacionObjetoAnterior == anterior.IdAutorizacionObjeto, ct))
+            return (null, Conflicto("Esta solicitud revocada ya se reenvió: consulta la solicitud nueva en el historial."));
+
+        var objeto = NuevoObjeto(registro, tipo, idObjeto, automatico: false, User.IdUsuario()!.Value, DateTime.UtcNow);
+        if (Limpiar(motivo) is { } propio) objeto.Motivo = propio;
+        objeto.IdAutorizacionObjetoAnterior = anterior?.IdAutorizacionObjeto;
+        Db.AutorizacionesObjeto.Add(objeto);
+        // Índices únicos parciales: una solicitud activa por objeto y registro, y un solo reenvío por solicitud revocada.
+        if (!await GuardarAsync(ct)) return (null, Conflicto("Otra solicitud simultánea ya registró este vehículo o dispositivo. Consulta su estado actual."));
+        RegistrarTransicionObjeto(objeto, null, anterior is null ? Limpiar(motivo) : $"Reenvío de la solicitud revocada #{anterior.IdAutorizacionObjeto}.{(Limpiar(motivo) is { } m ? " " + m : "")}");
+        Auditar(OrganizacionActiva, anterior is null ? "Solicitar" : "Reenviar", EntidadObjeto, objeto.IdAutorizacionObjeto.ToString(),
+            anterior is null ? null : ResumenObjeto(anterior), ResumenObjeto(objeto));
+        await Db.SaveChangesAsync(ct);
+        await transaccion.CommitAsync(ct);
+        return (objeto, null);
+    }
+
+    /// <summary>
+    /// Aprueba (Pendiente→Aprobada), rechaza (Pendiente→Rechazada) o revoca (Aprobada→Revocada) la solicitud. Rechazar y revocar
+    /// exigen motivo; aprobar revalida persona y objeto. Exige acceso al módulo del objeto (Autorizaciones·Editar lo exige el
+    /// endpoint). xmin es token de concurrencia: dos decisiones simultáneas dejan una sola transición.
+    /// </summary>
+    private async Task<ObjectResult?> DecidirObjetoAsync(AutorizacionObjeto objeto, string accion, string? motivoEntrada, CancellationToken ct)
+    {
+        var motivo = Limpiar(motivoEntrada);
+        var (desde, hacia) = accion switch { "Aprobar" => (Pendiente, Aprobada), "Rechazar" => (Pendiente, Rechazada), _ => (Aprobada, Revocada) };
+        if (accion != "Aprobar" && motivo is null) return Invalido(accion == "Rechazar" ? "Indique el motivo del rechazo." : "Indique el motivo de la revocación.");
+        var modulo = objeto.TipoObjeto == Vehiculo ? CodigosModulo.Vehiculos : CodigosModulo.Dispositivos;
         if (!((await AccesosPropiosAsync(ct)).TryGetValue(modulo, out var acciones) && acciones.Alguna)) return Prohibido("Tu perfil no tiene acceso al módulo de este objeto.");
-        if (objeto.Estado != desde) return Conflicto($"No se puede {accion.ToLowerInvariant()} un objeto en estado {objeto.Estado}.");
+        if (objeto.Estado != desde)
+            return Conflicto($"No se puede {accion.ToLowerInvariant()} una solicitud {TextoEstadoObjeto(objeto.Estado)}. Consulta su estado actual.");
         if (hacia == Aprobada && await ValidarObjetoAsync(objeto.TipoObjeto, objeto.IdPersona, objeto.IdVehiculo ?? objeto.IdDispositivo!.Value, ct) is { } invalido)
             return Conflicto($"No se puede aprobar: {invalido}");
 
@@ -430,7 +508,7 @@ public sealed partial class AccesosController(
         objeto.IdUsuarioDecide = User.IdUsuario()!.Value;
         objeto.DecididoEn = DateTime.UtcNow;
         RegistrarTransicionObjeto(objeto, estadoAnterior, motivo);
-        Auditar(OrganizacionActiva, accion, EntidadObjeto, idObjeto.ToString(), anterior, ResumenObjeto(objeto));
+        Auditar(OrganizacionActiva, accion, EntidadObjeto, objeto.IdAutorizacionObjeto.ToString(), anterior, ResumenObjeto(objeto));
         try
         {
             await Db.SaveChangesAsync(ct); // xmin como token de concurrencia (ADR-026).
@@ -438,10 +516,15 @@ public sealed partial class AccesosController(
         catch (DbUpdateConcurrencyException)
         {
             Db.ChangeTracker.Clear();
-            return Conflicto("Otro usuario decidió este objeto al mismo tiempo. Consulta su estado actual.");
+            return Conflicto("Otro usuario decidió esta solicitud al mismo tiempo. Consulta su estado actual.");
         }
-        return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());
+        return null;
     }
+
+    private static string TextoEstadoObjeto(string estado) => estado switch
+    {
+        Pendiente => "pendiente", Aprobada => "aprobada", Rechazada => "rechazada", Revocada => "revocada", _ => estado.ToLowerInvariant(),
+    };
 
     // ---------- Apoyo ----------
 
@@ -518,13 +601,14 @@ public sealed partial class AccesosController(
     private static object ResumenObjeto(AutorizacionObjeto x) => new
     {
         x.Estado, x.TipoObjeto, x.IdVehiculo, x.IdDispositivo, x.IdPersona, x.IdAutorizacion, x.FechaInicio, x.FechaFin, x.MotivoDecision, x.IdUsuarioDecide,
+        x.IdAutorizacionObjetoAnterior,
     };
 
     private static CategoriaAccesoDto AConCategoria(CategoriaAcceso x) => new()
     {
         IdCategoriaAcceso = x.IdCategoriaAcceso, Codigo = x.Codigo, Nombre = x.Nombre, Descripcion = x.Descripcion, FlujoAprobacion = x.FlujoAprobacion,
         ModalidadesPermitidas = x.ModalidadesPermitidas, ExigeAnfitrion = x.ExigeAnfitrion, ExigeMotivo = x.ExigeMotivo,
-        PermiteVehiculos = x.PermiteVehiculos, PermiteDispositivos = x.PermiteDispositivos, Orden = x.Orden, Activo = x.Activo,
+        PermiteVehiculos = x.PermiteVehiculos, PermiteDispositivos = x.PermiteDispositivos, ExigeInvitacion = x.ExigeInvitacion, Orden = x.Orden, Activo = x.Activo,
     };
 
     /// <summary>Proyección de los registros indicados (en ese orden) con horario efectivo, vigencia y objetos; en detalle, historial y movimientos.</summary>
@@ -563,7 +647,7 @@ public sealed partial class AccesosController(
                         ? Db.Vehiculos.Where(v => v.IdVehiculo == o.IdVehiculo).Select(v => v.Placa + (v.Marca != null ? " · " + v.Marca : "") + (v.Color != null ? " · " + v.Color : "")).FirstOrDefault()
                         : Db.Dispositivos.Where(d => d.IdDispositivo == o.IdDispositivo)
                             .Select(d => Db.TiposDispositivo.Where(t => t.IdTipoDispositivo == d.IdTipoDispositivo).Select(t => t.Nombre).FirstOrDefault() + " · " + d.CodigoIdentificador).FirstOrDefault(),
-                    Estado = o.Estado, MotivoDecision = o.MotivoDecision, DecididoEn = o.DecididoEn,
+                    Estado = o.Estado, MotivoDecision = o.MotivoDecision, DecididoEn = o.DecididoEn, IdAutorizacionObjetoAnterior = o.IdAutorizacionObjetoAnterior,
                     DecididoPor = Db.Usuarios.Where(u => u.IdUsuario == o.IdUsuarioDecide).Select(u => u.Correo).FirstOrDefault(),
                 },
             }).ToListAsync(ct)).ToLookup(x => x.IdAutorizacion!.Value, x => x.Dto);
@@ -578,6 +662,10 @@ public sealed partial class AccesosController(
                 o.Dentro = true;
                 o.EntradaEn = abierta.OcurridoEn;
             }
+        var invitacionesRegistro = await Db.InvitacionesAcceso.AsNoTracking().Where(x => ids.Contains(x.IdAutorizacion)).ToDictionaryAsync(x => x.IdAutorizacion, ct);
+        var idsInvitacion = invitacionesRegistro.Values.Select(x => x.IdInvitacion).ToList();
+        var inconsistencias = await Db.InvitacionesInconsistencias.AsNoTracking().Where(x => idsInvitacion.Contains(x.IdInvitacion) && x.Estado == "Pendiente")
+            .GroupBy(x => x.IdInvitacion).Select(g => new { g.Key, Total = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Total, ct);
         var dentro = (await (from pe in Db.Permanencias.AsNoTracking() join v in Db.Visitas on pe.IdVisita equals v.IdVisita
                              where pe.Estado == "Abierta" && v.IdAutorizacion != null && ids.Contains(v.IdAutorizacion!.Value)
                              select v.IdAutorizacion!.Value).ToListAsync(ct)).ToHashSet();
@@ -606,10 +694,20 @@ public sealed partial class AccesosController(
                 Horario = horario.Select(f => new FranjaHorariaDto { DiaSemana = f.DiaSemana, HoraInicio = f.HoraInicio, HoraFin = f.HoraFin }).ToList(),
                 Objetos = objetos[id].ToList(),
             };
+            if (invitacionesRegistro.TryGetValue(id, out var inv))
+            {
+                var efectivo = ReglasInvitacion.EstadoEfectivo(inv, a, local);
+                dto.Invitacion = new InvitacionResumenDto
+                {
+                    Estado = efectivo, EstadoTexto = ReglasInvitacion.Texto(efectivo), EnviadaEn = inv.EnviadaEn, Envios = inv.Envios, RespondidaEn = inv.RespondidaEn,
+                    InconsistenciasPendientes = inconsistencias.GetValueOrDefault(inv.IdInvitacion), MotivoBloqueo = ReglasInvitacion.MotivoBloqueo(efectivo),
+                };
+            }
             if (detalle)
             {
                 var evaluacion = Evaluar(a, horario, local);
                 dto.MotivosIngreso = [.. evaluacion.Bloqueos, .. evaluacion.Horario];
+                if (dto.Invitacion?.MotivoBloqueo is { } bloqueoInvitacion) dto.MotivosIngreso.Insert(0, bloqueoInvitacion);
                 dto.Historial = await (from t in Db.AutorizacionesTransiciones.AsNoTracking()
                                        where t.IdAutorizacion == id
                                        orderby t.OcurridoEn, t.IdTransicion

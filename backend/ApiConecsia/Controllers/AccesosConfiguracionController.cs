@@ -155,6 +155,7 @@ public sealed class AccesosConfiguracionController(
         c.ExigeMotivo = r.ExigeMotivo;
         c.PermiteVehiculos = r.PermiteVehiculos;
         c.PermiteDispositivos = r.PermiteDispositivos;
+        c.ExigeInvitacion = r.ExigeInvitacion;
         c.Orden = r.Orden;
         c.Activo = r.Activo;
     }
@@ -163,6 +164,6 @@ public sealed class AccesosConfiguracionController(
     {
         IdCategoriaAcceso = x.IdCategoriaAcceso, Codigo = x.Codigo, Nombre = x.Nombre, Descripcion = x.Descripcion, FlujoAprobacion = x.FlujoAprobacion,
         ModalidadesPermitidas = x.ModalidadesPermitidas, ExigeAnfitrion = x.ExigeAnfitrion, ExigeMotivo = x.ExigeMotivo,
-        PermiteVehiculos = x.PermiteVehiculos, PermiteDispositivos = x.PermiteDispositivos, Orden = x.Orden, Activo = x.Activo,
+        PermiteVehiculos = x.PermiteVehiculos, PermiteDispositivos = x.PermiteDispositivos, ExigeInvitacion = x.ExigeInvitacion, Orden = x.Orden, Activo = x.Activo,
     };
 }

@@ -782,3 +782,127 @@ Solo se agregan entradas al final. Formato: `## [AAAA-MM-DD] tipo | título`.
 - Verificado: `tsc -b` limpio, vitest 79/80 (1 timeout por carga, aislado 7/7), navegador en 1440 y 375 px con datos simulados (arnés temporal ya eliminado). Sin probar con la API real.
 - Páginas: [[Sistema visual]] (sección «Rediseño global 2026-12-01»).
 - Pendientes: campana de notificaciones (sin backend), logo/mascota, KPI de Control de accesos (sin endpoint), migrar login/presentación, revisión visual de Personas/Dashboard/Carnet.
+
+## [2026-12-02] revision | Revisión visual de módulos tras reporte «no se ve el cambio»
+- Dashboard, Personas, Control de accesos y Administración muestran el rediseño con el servidor de desarrollo (datos simulados, 1440 px); el código está correcto. Causa probable: se mira una imagen/compilación anterior (Docker `web` en :8080 sirve `dist` compilado), que hay que reconstruir. Docker no respondió desde la sesión, no se pudo reconstruir.
+- Ajuste: el icono del banner ahora se deduce del título (Personas, Usuarios, Perfiles, Sedes…) en `Cabecera` (`componentes.tsx`).
+- Sin cambios: login y presentación conservan su tema oscuro propio (pendiente de migrar, ver [[Sistema visual]]).
+
+## [2026-12-02] consulta | Fallo al reconstruir la imagen `web` en Docker
+- El usuario pegó la salida de `docker compose up -d --build web`: falló con `rpc error: Unavailable ... EOF` durante `dotnet ef migrations bundle` (backend), es decir, el motor de Docker Desktop se cayó; no es un error del rediseño.
+- `web` depende de `api`/`migraciones`, por eso se recompiló el backend. Se indicó reiniciar Docker Desktop y usar `docker compose up -d --build --no-deps web`; alternativa: `npm --prefix frontend run dev`.
+- Sin cambios en páginas de la wiki ni en código; pendiente que el usuario confirme qué pantalla sigue sin reflejar el rediseño tras reconstruir.
+
+## [2026-12-02] implementacion | Rediseño UI/UX fase 2: cierre de brecha con la referencia
+- Diagnóstico: la base del Design System (fase 1) estaba completa; faltaban logo/mascota, campana, grupos del menú con icono, KPI, avatares e iconos en celdas, paginación numerada, refrescar y colores ajenos (azules en Personas/Dashboard, pizarra en Carnet).
+- Implementado: `shared/ui/Marca.tsx`; `Indicador`, `Paginacion`, `CeldaPersona` y `Filtro` con icono en `componentes.tsx`; lateral 17.5rem con grupos-ítem y lema; campana con panel vacío honesto; mascota en banners y Dashboard; Control de accesos con 4 KPI de datos reales y tabla enriquecida; token `--marca-morado-claro`.
+- Verificado: `tsc -b`, `vite build`, vitest 80/80 en secuencia (timeouts aleatorios solo en paralelo bajo carga), navegador 1600/390 px con arnés simulado. Sin prueba contra la API real (sin sesión).
+- Páginas: [[Sistema visual]], [[Estado de implementación]], [[Decisiones pendientes]] (nuevas D-65 logo/mascota oficiales, D-66 color por defecto de la marca de organización `#0B5FFF`).
+
+## [2026-12-02] implementacion | Caché de `index.html` impedía ver el rediseño en Docker
+- Causa: la imagen `web` ya servía el bundle nuevo (verificado dentro del contenedor), pero `nginx.conf` no enviaba `Cache-Control` y el navegador reutilizaba un `index.html` en caché que apuntaba a los bundles anteriores.
+- Cambio: `frontend/nginx.conf` → `index.html`/rutas SPA con `Cache-Control: no-cache` (repitiendo los encabezados de seguridad, que `add_header` en un `location` reemplaza) y `/assets/` con `max-age=31536000, immutable`. Verificado con `curl` tras reconstruir.
+- Una sola vez puede hacer falta recargar sin caché (Ctrl+Shift+R) para soltar el `index.html` viejo.
+
+## [2026-12-02] implementacion | Menú lateral colapsado: iconos limpios
+- Problema reportado (captura): en modo colapsado los encabezados de grupo se veían como cajas vacías (su `min-height` anulaba la regla de separador) y el punto lima del activo se montaba sobre el icono; los iconos quedaban corridos por el canal de scroll.
+- Cambio (`app/shell/appShell.css`): encabezados ocultos al colapsar (listas siempre abiertas), línea fina entre grupos, baldosas centradas a todo el ancho del lateral, activo con barra lima a la izquierda, módulos «Pronto» atenuados. El drawer móvil (<1024 px) restaura encabezados, textos e ítems completos.
+- Verificado en navegador (1280 px colapsado; 390 px drawer por estilos computados). Solo CSS. Imagen `web` reconstruida. Página: [[Sistema visual]] sin cambios de fondo.
+
+## [2026-12-02] implementacion | Marca y correo: UI dinámica con vista previa en vivo
+- `MarcaSeccion.tsx` rediseñado: bloques temáticos, selector de color con código y paletas sugeridas, contadores, opciones de aviso como tarjetas, vista previa automática (retardo 600 ms, solo con datos válidos) con pestañas Carnet/Correo, barra fija de guardado con «Descartar». Estilos `mr-*` en `carnet.css`; icono de la pestaña → `imagen`.
+- Verificado con arnés en navegador y vitest 80/80; imagen `web` reconstruida. Sin prueba contra la API real.
+- Páginas: [[Sistema visual]] (sección «Marca y correo rediseñado»).
+
+## [2026-12-02] implementacion | Gestionar acceso sin duplicados, tipos de dispositivo con autocompletado y marca por sede
+- **Personas → Gestionar acceso:** `GET /api/accesos/persona/{id}` decide si abrir el detalle del registro activo o la creación; aviso en `NuevoAcceso` si ya existe uno. D-67.
+- **Dispositivos:** `Autocompletar` (buscar/crear en el mismo campo); `tipo_dispositivo.nombre_normalizado` único por organización; 409 con `tipoExistente`. D-69.
+- **Marca y correo:** `marca_sede` con herencia campo a campo y logo propio; resolución en `MarcaService` para correo, carnet y logo. Nuevo [[ADR-032 Marca por sede con herencia campo a campo]], D-68.
+- **Vista previa:** el enlace «Ver mi carnet de acceso» ya no es `#` (causaba «127.0.0.1 rechazó la conexión» por `X-Frame-Options: DENY`): usa `Sesion:UrlFrontend` vía `EnlacesPublicos` y el clic muestra el carnet de muestra. Docker: `URL_PUBLICA_FRONTEND`.
+- Migración `20261202180856_MarcaPorSedeYTipoDispositivoNormalizado` + script `backend/scripts/20261202_marca_por_sede_y_tipo_dispositivo_normalizado.sql` (sin aplicar a `conecsia`). Backend 160/160, frontend 83/83. Páginas: [[Estado de implementación]], [[Control de accesos]], [[Personas]], [[Correo de acceso con QR y carnet digital]], [[Decisiones pendientes]], [[Registro de ADR]], [[index]].
+
+## [2026-12-02] implementacion | Migración aplicada a la base de Docker
+- A pedido del usuario se aplicaron a `conecsia` de Docker (5433) `20261201222045_EstadoRecuperacionContrasena` y `20261202180856_MarcaPorSedeYTipoDispositivoNormalizado` con el servicio `migraciones` (código actual). Respaldo `pg_dump` previo.
+- Verificado: historial, `tipo_dispositivo.nombre_normalizado` generada con su índice único, `marca_sede` con PK, FK y CHECK. Sin tipos existentes que renombrar.
+- La base local `conecsia` (5432) no se tocó (revertida el 2026-11-13). `api` y `web` siguen con imágenes anteriores. Página: [[Estado de implementación]].
+
+
+## [2026-12-02] implementacion | Legibilidad de modales
+- Modal **Mi perfil** (`features/usuario/usuario.css`) y diálogo **Cerrar sesión** + menú de usuario (`usuarioMenu.css`): pasan de 10–11 px a 14–15 px (etiquetas 14 px, campos y botones 15 px, ayudas 13.5 px), campos de 44 px y grises con más contraste.
+- Modales compartidos `.ad-modal` (administración, control de accesos, personas): bloque «Legibilidad en modales» al final de `administracion.css` con piso tipográfico acotado al modal (etiquetas 0.9 rem, controles 1 rem, textos de apoyo 0.85 rem, encabezados en mayúsculas 0.78 rem). Tablas y tarjetas fuera del modal no cambian.
+- Verificación: `tsc` y `vite build` sin errores. Vitest: 80/84; los 4 fallos (navegación de administración, «Entrada de parqueadero», lector QR del carnet) son de contenido/permisos de cambios en curso de la rama, no de estilos. Pendiente revisión visual en navegador.
+
+## [2026-12-02] implementacion | Módulo Registro (portería) en Gestión
+- «Validar QR» sale de Control de accesos y pasa al nuevo módulo `registro` (`/registro`, grupo Gestión) con escaneo, entrada/salida y personas dentro; UI rediseñada.
+- Autorización OR entre módulos para entrada, salida, presencia y opciones; `validar-qr` exige Registro·Añadir. Migración `ModuloRegistroPorteria` copia las acciones de `control_accesos` a `registro`.
+- Páginas: [[Registro]] (nueva), [[Control de accesos]], [[Correo de acceso con QR y carnet digital]], [[Estado de implementación]], index.
+- Pendiente: un perfil con Añadir sin Consultar en Registro no carga puntos de acceso.
+
+## [2026-12-02] implementacion | Registro: pruebas backend y migración en Docker
+- Pruebas backend (CorreoQrCarnet, Accesos, ModulosPermisos, MovimientosObjeto): 75/76 al primer intento; el fallo era el catálogo esperado de módulos, corregido (`registro` añadido) y en verde.
+- Respaldo `backups/conecsia-antes-registro-20261202.dump` creado.
+- **Pendiente:** la migración `ModuloRegistroPorteria` NO quedó aplicada en la base de Docker: Docker Desktop dejó de responder mientras se construía la imagen `migraciones`.
+
+## [2026-12-02] implementacion | Base de Docker restaurada desde respaldo
+- Al reiniciar Docker Desktop los volúmenes `conecsia_postgres-datos` y `conecsia_api-archivos` se recrearon vacíos (21:27 UTC); las migraciones corrieron sobre una base nueva sin usuarios.
+- Restaurado `backups/conecsia-antes-registro-20261202.dump` (15:28 local) en `conecsia` (5433) y aplicada encima `ModuloRegistroPorteria`; `registro` asignado a los roles con `control_accesos`.
+- Pérdida: los archivos subidos (logos, fotos) del volumen `api-archivos` no están en el respaldo de PostgreSQL.
+
+## [2026-12-02] implementacion | Reorganización de Registro y Administración, historial con PDF y correo de recuperación
+- Personas sale de Operación y pasa a Registro › Personas (`/registro/personas`, `/personas` redirige); «Gestionar acceso» se abre en la misma sección con `GestionarAccesoPersona`. Administración muestra Sedes y áreas, Puntos de acceso y Marca y correo como ítems propios (módulos `sedes`/`organizaciones`). [[ADR-033 Navegación por secciones de Registro y Administración]].
+- Historial: placa parcial normalizada, días locales de la sede, 400 con rango invertido, columna Vehículo; «Exportar PDF» (`/historial/reporte`, auditado) reemplaza al CSV. [[ADR-034 Reporte PDF del historial de accesos]] — **contradicción** registrada con [[ADR-016 Reportes y exportaciones Excel y PDF]] (generación en el navegador).
+- Correo de restablecimiento rediseñado con marca de la organización; fuera de Development se rechaza una URL pública local. Migración de datos `ReorganizacionNavegacionRegistroAdministracion`.
+- Páginas: Registro de ADR, ADR-016, ADR-033, ADR-034, Decisiones pendientes (D-70, D-71, D-72), Registro, Personas, Control de accesos, Administración, Recuperación de contraseña, Estado de implementación, index.
+- Verificación: backend 165/165; frontend 96/96 (en secuencia; en paralelo hay tiempos de espera por carga); migración aplicada a `conecsia` de Docker (5433) con respaldo previo; contenedores `api` y `web` reconstruidos; correo real recibido en Mailpit con marca de la organización y revisado a 700 px y 390 px. Pendiente: D-70, D-71, D-72; revisión visual del PDF y recorrido en navegador con sesión.
+
+## [2026-12-02] implementacion | Módulos Vehículos y Dispositivos con gestión de solicitudes de acceso
+- Pantallas `/vehiculos` y `/dispositivos`: filtros combinados (texto, estado, inactivos), tablas con las columnas pedidas, indicadores por estado, solicitar/aprobar/rechazar/revocar/reenviar con confirmación y motivo, historial completo y registro/edición reutilizando los formularios de Personas.
+- Un solo mecanismo: `SolicitarObjetoAsync`/`DecidirObjetoAsync` usados por Control de accesos y por los módulos; reenvío vinculado (`id_autorizacion_objeto_anterior`), índices únicos parciales contra duplicados. Migración aplicada a Docker (5433) con respaldo previo.
+- Páginas: [[Vehículos y Dispositivos]] (nueva), [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]] (nuevo), Registro de ADR, Decisiones pendientes (D-73..D-76), Autorizaciones de vehículos y dispositivos, Control de accesos, Estado de implementación, tablero-scrum, EP-16, EP-17, index.
+- Verificación: backend 176/176 (6 transitorios repetidos aislados), frontend 102/102 en secuencia, tsc y oxlint limpios. Pendiente: D-73..D-76 y recorrido en navegador con sesión.
+- Nota de cierre: la reconstrucción de `api` y `web` en Docker se detuvo por límite de tiempo; los contenedores siguen con imágenes anteriores. Hay que ejecutar `docker compose up -d --build api web` (la migración ya está aplicada).
+
+## [2026-12-03] implementacion | Registro con sección Ingresos; Personas vuelve a ítem propio
+- A pedido del usuario: Registro tiene pestañas Registro (`/registro`, lector QR) e Ingresos (`/registro/ingresos`, «Personas dentro» y salida); Personas sale de Registro y vuelve a `/personas` en el grupo Gestión (`/registro/personas` redirige).
+- Contradicción con ADR-033 (puntos 1-2) registrada en ADR-033 y ADR-036; prevalece ADR-036. Ubicación en Gestión es criterio del agente, por revisar.
+- Migración de datos `20261203140707_RegistroSeccionIngresosPersonasPropio` (ruta de `personas`); respaldo previo en `~/conecsia-respaldos/conecsia-20261203-antes-ingresos.dump`.
+- Páginas: [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]] (nueva), ADR-033, Registro de ADR, index, Registro, Personas, Estado de implementación.
+- Verificación: frontend 104/104 en secuencia, tsc y oxlint sin hallazgos nuevos. Migración aplicada en Docker (5433): `personas|/personas`, `registro|/registro`. Contenedores `api` y `web` reconstruidos y arriba (el primer `up --build` se colgó; se reconstruyó cada imagen por separado). SPA `/registro/ingresos` y `/personas` responden 200; `/api/accesos/presencia` 401 sin sesión.
+
+## [2026-12-03] consulta | Rediseño visual con unslop: auditoría y dirección
+- Instalado el plugin `unslop@heydamir` (alcance usuario) a pedido del usuario.
+- Auditoría de `/`, `/ingresar` (Docker 8080) y CSS del frontend: slop alto (texto con degradado, lavados radiales, resplandores, mayúsculas con tracking, pesos 700–800, animaciones en bucle).
+- Dirección propuesta (portería, sello de hora como firma, morado institucional como único acento). Sin cambios de código.
+- Páginas: [[Rediseño visual (unslop) - auditoría y dirección]] (nueva), index.
+- Pendiente: confirmación de dirección, tipografía, tema de landing y alcance por fases.
+
+## [2026-12-03] implementacion | Rediseño visual con unslop (rama feat/rediseno-unslop)
+- El usuario aprobó la dirección; eligió Inter + JetBrains Mono y landing oscura neutra. Se creó la rama `feat/rediseno-unslop` desde `feat/correo-acceso-qr-carnet` (los cambios sin commit pasaron con ella).
+- Cambios: tokens (rampa grafito, morado como único acento, sin degradados), shell, logo plano, landing, login/registro/carnet, dashboard/administración y módulos operativos. Solo visual y de texto; la lógica, la API, los permisos y la estructura ARIA no cambian.
+- Verificación: tsc limpio; vitest 104/104; oxlint sin errores nuevos; landing y login revisados en Docker 8080 (`web` reconstruido).
+- Páginas: [[Rediseño visual (unslop) - auditoría y dirección]] (resultado y pendientes), index.
+- Pendiente: recorrido con sesión de las pantallas autenticadas, confirmar los cambios de texto y unificar el logo de la landing.
+
+## [2026-12-04] implementacion | Rediseño: vuelve la paleta de marca y el login anterior
+- El usuario rechazó el resultado grafito por «muy plano» y pidió volver al login anterior. Contradicción registrada en [[Rediseño visual (unslop) - auditoría y dirección]].
+- Login restaurado a HEAD. Tokens de vuelta a la paleta institucional (lavanda, noche violeta, degradados de marca) más `--ui-halo-marca` y `--ui-sombra-boton`. Shell, landing, dashboard/administración y módulos recuperan el color de marca, conservando el orden de espaciado, tipografía y movimiento.
+- Verificación: tsc limpio; vitest 104/104 (`--maxWorkers=2`); landing y login revisados en Docker 8080.
+- Pendiente: revisión visual con sesión de las pantallas autenticadas.
+
+## [2026-12-07] implementacion | RF-12 Preautorizaciones e invitaciones
+- Invitación como capa del registro de acceso: categoría con `exige_invitacion` (VISITANTE por migración), estados centralizados en `ReglasInvitacion`, enlace opaco rotativo, página pública `/acceso/invitacion/{token}` (aceptar, rechazar, reportar inconsistencias), corrección con antes/después y reenvío, compuerta en la entrada y en el QR, avisos por outbox a visitante, responsable y solicitante.
+- Migración `20261207165030_PreautorizacionesInvitaciones`; respaldo previo `backups/conecsia-antes-preautorizaciones-invitaciones-20261207.dump`. Aplicación a Docker en curso al cerrar esta entrada.
+- Pruebas: `InvitacionesTests` 15/15; frontend invitacion + control-accesos 21/21; `tsc` y `oxlint` sin avisos nuevos. Suite completa del backend en curso.
+- Páginas: nuevas [[ADR-037 Preautorizaciones e invitaciones]] y [[Preautorizaciones e invitaciones]]; actualizadas [[Decisiones pendientes]] (D-77..D-83), [[Registro de ADR]], [[index]], [[Estado de implementación]], [[Control de accesos]], [[EP-08 Visitas]], [[tablero-scrum]], [[Brechas de requisitos frente al PRD 2026-11-10]].
+
+## [2026-12-07] implementacion | RF-12: migración aplicada en Docker y regresión
+- Migración `20261207165030_PreautorizacionesInvitaciones` **aplicada a `conecsia` de Docker (5433)** y verificada (`__EFMigrationsHistory`, VISITANTE con `exige_invitacion = true`, tabla `invitacion_acceso` creada). La base local 5432 no se tocó.
+- Suite completa del backend: 181/191 en una corrida simultánea con la construcción de la imagen Docker (errores 500 «transient failure» y fallos de conexión en la inicialización). Se repiten aisladas las clases afectadas; el resultado queda en la siguiente entrada.
+
+## [2026-12-07] revision | RF-12: fallos intermitentes por aislamiento del outbox en pruebas
+- Las clases que comparten base (`CorreoQrCarnetTests`, `InvitacionesTests`) fallaban de forma intermitente: un mensaje del outbox pendiente de una prueba lo procesaba el host de la siguiente y el correo llegaba al buzón falso equivocado (aisladas pasan).
+- Corrección solo en pruebas: `DisposeAsync` espera a vaciar el outbox antes de liberar el host. Nueva corrida en curso; resultado en la próxima entrada.
+
+## [2026-12-07] implementacion | RF-12: verificación final
+- `CorreoQrCarnetTests` + `InvitacionesTests` **49/49** con el drenado del outbox. Antes, las clases `AccesosTests`, `PersonasTests`, `GestionVehiculosDispositivosTests` y `MovimientosObjetoTests` habían pasado completas en la corrida aislada (110/114, con los 4 fallos solo en esas dos clases de correo).
+- Pendiente: recorrido manual en navegador y reconstruir los contenedores `api` y `web` de Docker (siguen con la imagen anterior).

@@ -1,0 +1,63 @@
+/* Invitación pública (RF-12): móvil primero sobre la tarjeta del carnet (.cn). Colores de la organización por --cn-primario. */
+.iv-pagina { padding-block: 24px; }
+.iv { max-width: 480px; }
+.iv-cuerpo { display: grid; gap: 14px; padding: 20px 16px 16px; }
+.iv-eyebrow { margin: 0; font-size: 0.8125rem; font-weight: 500; color: var(--ui-texto-3); }
+.iv-titulo { margin: -8px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; color: var(--cn-secundario); overflow-wrap: anywhere; }
+.iv-texto { margin: 0; font-size: 0.9375rem; line-height: 1.5; color: var(--ui-texto-2); }
+
+/* Estado: pastilla con punto; el tono sigue el significado (pendiente, aceptada, rechazada, por corregir). */
+.iv-estado {
+  justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; border-radius: 999px;
+  font-size: 0.875rem; font-weight: 600; background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta);
+}
+.iv-punto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.iv-estado[data-estado='Aceptada'], .iv-estado[data-estado='IngresoRegistrado'] { background: var(--ui-exito-tenue); color: var(--ui-lima-tinta); }
+.iv-estado[data-estado='Rechazada'], .iv-estado[data-estado='Cancelada'], .iv-estado[data-estado='Vencida'] { background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); }
+.iv-estado[data-estado='ConInconsistencias'], .iv-estado[data-estado='EnCorreccion'] { background: var(--ui-aviso-tenue); color: var(--ui-aviso-texto); }
+
+.iv-datos { margin: 0; display: grid; gap: 0; border: 1px solid var(--ui-linea-suave); border-radius: var(--ui-radio); }
+.iv-datos div { display: grid; gap: 2px; padding: 10px 14px; }
+.iv-datos div + div { border-top: 1px solid var(--ui-linea-suave); }
+.iv-datos dt { font-size: 0.75rem; color: var(--ui-texto-3); }
+.iv-datos dd { margin: 0; font-size: 0.9375rem; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.iv-acciones { display: grid; gap: 10px; }
+.iv-boton, .iv-boton-sec {
+  width: 100%; min-height: 48px; padding: 12px 16px; border-radius: var(--ui-radio-sm); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer;
+  transition: filter var(--ui-dur-menu, 150ms) ease, background-color var(--ui-dur-menu, 150ms) ease;
+}
+.iv-boton { border: 0; background: var(--cn-primario); color: #fff; }
+.iv-boton:hover:not(:disabled) { filter: brightness(1.08); }
+.iv-boton.iv-peligro { background: var(--ui-rojo-texto); }
+.iv-boton-sec { border: 1px solid var(--ui-linea-suave); background: var(--ui-superficie); color: var(--ui-texto); }
+.iv-boton-sec:hover:not(:disabled) { background: var(--ui-violeta-tenue); }
+.iv-boton:disabled, .iv-boton-sec:disabled { opacity: 0.6; cursor: progress; }
+.iv-boton:focus-visible, .iv-boton-sec:focus-visible, .iv-enlace:focus-visible { outline: 2px solid var(--cn-primario); outline-offset: 2px; }
+.iv-enlace { justify-self: center; padding: 8px; border: 0; background: none; font: inherit; font-size: 0.9375rem; font-weight: 500; color: var(--ui-violeta-tinta); text-decoration: underline; cursor: pointer; }
+
+.iv-confirmar { display: grid; gap: 12px; padding: 14px; border-radius: var(--ui-radio); background: var(--ui-violeta-tenue); border: 1px solid var(--ui-violeta-borde); }
+.iv-confirmar p { margin: 0; font-size: 0.9375rem; line-height: 1.5; }
+.iv-error { margin: 0; padding: 10px 12px; border-radius: var(--ui-radio-sm); background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); font-size: 0.875rem; }
+
+.iv-campo { display: grid; gap: 6px; font-size: 0.8125rem; color: var(--ui-texto-2); }
+.iv-campo input, .iv-campo textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--ui-linea-suave); border-radius: var(--ui-radio-sm);
+  font: inherit; font-size: 1rem; color: var(--ui-texto); background: var(--ui-superficie); box-sizing: border-box;
+}
+.iv-campo input:focus, .iv-campo textarea:focus { outline: 2px solid var(--cn-primario); outline-offset: 0; border-color: transparent; }
+
+.iv-reporte { display: grid; gap: 14px; }
+.iv-campos { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.iv-campos li { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ui-linea-suave); border-radius: var(--ui-radio-sm); }
+.iv-campos li[data-activo] { border-color: var(--ui-violeta-borde); background: var(--ui-violeta-tenue); }
+.iv-check { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.iv-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--cn-primario); }
+.iv-check span { display: grid; gap: 2px; font-size: 0.9375rem; font-weight: 500; overflow-wrap: anywhere; }
+.iv-check small { font-size: 0.75rem; font-weight: 400; color: var(--ui-texto-3); }
+
+@media (min-width: 560px) {
+  .iv-cuerpo { padding: 24px; }
+  .iv-acciones { grid-template-columns: 1fr 1fr; }
+  .iv-acciones .iv-enlace { grid-column: 1 / -1; }
+}

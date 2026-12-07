@@ -50,7 +50,9 @@ services:
       JWT__Issuer: ${JWT_ISSUER:-ConecsIA}
       JWT__Audience: ${JWT_AUDIENCE:-ConecsIA.Client}
       JWT__DurationInMinutes: ${JWT_DURATION_MINUTES:-60}
-      Sesion__UrlFrontend: http://localhost:${WEB_HOST_PORT:-8080}
+      # Dirección pública de la SPA: arma el enlace del carnet (QR y «Ver mi carnet de acceso») y el de recuperación de contraseña.
+      # En un servidor real defina URL_PUBLICA_FRONTEND con su dominio (https://app.ejemplo.com); nunca se toma del host de la petición.
+      Sesion__UrlFrontend: ${URL_PUBLICA_FRONTEND:-http://localhost:${WEB_HOST_PORT:-8080}}
       # Recuperación de contraseña: vigencia del enlace y límites (fuera de Development la URL debe ser HTTPS).
       Sesion__MinutosRecuperacion: ${RECUPERACION_MINUTOS:-30}
       Sesion__MaximoSolicitudesRecuperacionPorUsuario: ${RECUPERACION_MAXIMO_POR_USUARIO:-3}

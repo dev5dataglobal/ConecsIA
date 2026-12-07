@@ -110,7 +110,7 @@ export function CarruselSectores() {
             />
           ))}
         </div>
-        <span className="lp-cs-contador" aria-hidden="true">
+        <span className="lp-cs-contador ui-sello" aria-hidden="true">
           <b>{activo + 1}</b> / {n}
         </span>
         <button

@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [solicitud del usuario 2026-12-01, PRD v0.1]
 relacionados: [ADR-006, ADR-025, D-29, D-30, D-64]
-actualizado: 2026-12-01
+actualizado: 2026-12-02
 tags: [conecsia, modulo, seguridad, autenticacion]
 ---
 
@@ -139,3 +139,10 @@ Migración `20261201222045_EstadoRecuperacionContrasena` (documentada en `db.md`
 > - Cola en memoria: si la API se reinicia antes de enviar, el correo se pierde y el usuario debe pedir otro enlace. Con varias instancias, cada una envía lo suyo (sin duplicados).
 > - El límite por IP es por instancia (memoria del proceso). Detrás de un proxy hay que configurar `ForwardedHeaders` para ver la IP real; hoy no está configurado.
 > - Definir [[Decisiones pendientes|D-64]]: valores de los límites y si se envía un aviso de «tu contraseña cambió».
+
+## Rediseño del correo (2026-12-02, Implementado)
+- Plantilla `RecuperacionContrasena.html.scriban` nueva: tablas y estilos en línea (los clientes que eliminan `<style>` la muestran igual), ancho 600 px adaptable a móvil, botón «Restablecer contraseña» con VML para Outlook, encabezado con el color y el **logo** de la organización (imagen inline `cid:logo`, sin recursos externos), vigencia del enlace, aviso «¿No fuiste tú?», enlace alternativo y pie institucional (pie de la marca, contacto, cuenta destinataria). Texto plano equivalente.
+- Marca: la general de la organización de la primera membresía activa del usuario (sin organización, ConecsIA). Asunto «Restablece tu contraseña · {organización}», remitente con el nombre de la marca ([[Decisiones pendientes|D-72]]).
+- Sin cambios en el token: mismo mecanismo (hash, un solo uso, 30 min, anulación de pendientes, límites).
+- Enlace: siempre `Sesion:UrlFrontend` (nunca el host de la petición). **Fuera de Development** la URL debe ser HTTPS y **no local** (`localhost`, `127.x`, `::1`, `0.0.0.0`); si no, la solicitud responde 503 y no se envía nada. En Docker local se usa `URL_PUBLICA_FRONTEND`.
+- Pruebas: `RecuperacionContrasenaTests` 20/20 (asunto, remitente y contenido de marca; sin logo no hay `cid:logo`; `https://localhost` y `https://127.0.0.1` rechazados en Production).

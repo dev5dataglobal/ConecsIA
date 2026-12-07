@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarAccessToken, olvidarSesion } from '../sesion/sesion'
@@ -6,6 +6,9 @@ import { renderApp, respuestaJson } from '../../test/render'
 import { moduloConAcciones, modulosPermitidos } from '../../test/modulos'
 import { cuerpoAcceso, validarRegistroAcceso, type DatosAcceso } from './reglasAcceso'
 import type { CategoriaAcceso } from './apiControlAccesos'
+
+const pdf = vi.hoisted(() => ({ descargar: vi.fn(async () => undefined) }))
+vi.mock('./reporteHistorialPdf', () => ({ descargarPdfHistorial: pdf.descargar }))
 
 function tokenFalso(payload: Record<string, unknown>) {
   const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, '')
@@ -15,7 +18,7 @@ function tokenFalso(payload: Record<string, unknown>) {
 const MIS_MODULOS = '/api/app-modulos/mios'
 const VISITANTE: CategoriaAcceso = {
   idCategoriaAcceso: 7, codigo: 'VISITANTE', nombre: 'Visitante', descripcion: null, flujoAprobacion: 'Anfitrion', modalidadesPermitidas: ['Unica', 'Diaria', 'Temporal'],
-  exigeAnfitrion: true, exigeMotivo: true, permiteVehiculos: true, permiteDispositivos: true, orden: 1, activo: true,
+  exigeAnfitrion: true, exigeMotivo: true, permiteVehiculos: true, permiteDispositivos: true, exigeInvitacion: false, orden: 1, activo: true,
 }
 const CONTRATISTA: CategoriaAcceso = { ...VISITANTE, idCategoriaAcceso: 8, codigo: 'RECURRENTE', nombre: 'Contratista', flujoAprobacion: 'Seguridad', modalidadesPermitidas: ['Recurrente', 'Permanente'] }
 const OPCIONES = {
@@ -43,6 +46,8 @@ const REGISTRO = {
   historial: [{ estadoAnterior: null, estadoNuevo: 'Pendiente', actor: 'porteria@ejemplo.test', observacion: 'Reunión', ocurridoEn: '2026-11-04T13:00:00Z' }],
   movimientos: [], motivosIngreso: [],
 }
+
+const SIN_ACCESO = { idPersona: 11, persona: 'Ana Gómez', documentoPersona: '1020304050', personaActiva: true, idAutorizacion: null, activos: [], total: 0 }
 
 describe('Control de accesos unificado', () => {
   beforeEach(() => {
@@ -77,6 +82,7 @@ describe('Control de accesos unificado', () => {
       const url = String(entrada)
       if (url.includes(MIS_MODULOS)) return respuestaJson(modulosPermitidos('personas', 'control_accesos', 'vehiculos'))
       if (url.endsWith('/api/personas/11')) return respuestaJson(PERSONA)
+      if (url.endsWith('/api/accesos/persona/11')) return respuestaJson(SIN_ACCESO)
       if (url.includes('/api/accesos/opciones')) return respuestaJson(OPCIONES)
       if (url.endsWith('/api/accesos') && init?.method === 'POST') { enviadas.push(JSON.parse(String(init.body))); return respuestaJson({ ...REGISTRO, estado: 'Pendiente' }, 201) }
       if (url.includes('/api/accesos/40')) return respuestaJson(REGISTRO)
@@ -103,6 +109,41 @@ describe('Control de accesos unificado', () => {
     expect(enviadas[0]).toMatchObject({ idPersona: 11, idCategoriaAcceso: 7, modalidad: 'Unica', idArea: 3, idMembresiaResponsable: 5, franjas: [], objetos: [{ tipoObjeto: 'Vehiculo', idObjeto: 21 }] })
     // El formulario reutiliza la persona: nunca la vuelve a crear.
     expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/api/personas') && i?.method === 'POST')).toBe(false)
+  }, 20_000)
+
+  it('«Gestionar acceso» de una persona con registro activo abre ese registro y no el formulario de creación', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+      const url = String(entrada)
+      if (url.includes(MIS_MODULOS)) return respuestaJson(modulosPermitidos('personas', 'control_accesos', 'vehiculos'))
+      if (url.endsWith('/api/accesos/persona/11')) return respuestaJson({ ...SIN_ACCESO, idAutorizacion: 40, activos: [40, 41], total: 3 })
+      if (url.includes('/api/accesos/opciones')) return respuestaJson(OPCIONES)
+      if (url.includes('/api/accesos/40')) return respuestaJson(REGISTRO)
+      if (url.includes('/api/accesos?')) return respuestaJson({ registros: [], total: 0, pagina: 1, tamano: 20 })
+      return respuestaJson([])
+    })
+    renderApp('/control-accesos?persona=11')
+
+    const detalle = await screen.findByRole('dialog', { name: /Ana Gómez/ }, { timeout: 5000 })
+    expect(await within(detalle).findByText('ABC123 · Mazda · Rojo')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /Nuevo registro de acceso/ })).not.toBeInTheDocument()
+    // Con varios activos se avisa y se ofrece verlos todos en el listado.
+    expect(screen.getByText(/tiene 2 registros de acceso activos/)).toBeInTheDocument()
+    // Nunca se crea un registro al gestionar uno existente.
+    expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/api/accesos') && i?.method === 'POST')).toBe(false)
+  }, 20_000)
+
+  it('«Gestionar acceso» sin registro y sin permiso de crear lo informa sin abrir el formulario', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+      const url = String(entrada)
+      if (url.includes(MIS_MODULOS)) return respuestaJson([moduloConAcciones('control_accesos', { consultar: true })])
+      if (url.endsWith('/api/accesos/persona/11')) return respuestaJson(SIN_ACCESO)
+      if (url.includes('/api/accesos/opciones')) return respuestaJson(OPCIONES)
+      if (url.includes('/api/accesos?')) return respuestaJson({ registros: [], total: 0, pagina: 1, tamano: 20 })
+      return respuestaJson([])
+    })
+    renderApp('/control-accesos?persona=11')
+    expect(await screen.findByText(/no tiene un registro de acceso activo y tu perfil no puede crear uno/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /Nuevo registro de acceso/ })).not.toBeInTheDocument()
   }, 20_000)
 
   it('rechaza el vehículo con motivo obligatorio sin cambiar la decisión sobre la persona', async () => {
@@ -300,4 +341,81 @@ describe('Control de accesos unificado', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar salida' }))
     expect(await screen.findByText(/Salida registrada\. Siguen dentro: Vehículo ABC123/)).toBeInTheDocument()
   }, 20_000)
+
+  describe('historial (ADR-034)', () => {
+    const MOVIMIENTO = {
+      idMovimiento: 1, idAutorizacion: 40, idPersona: 11, persona: 'Ana Gómez', documentoPersona: '1020304050', sede: 'Sede Norte', area: 'Gerencia', anfitrion: null,
+      puntoAcceso: 'Portería', tipoMovimiento: 'Entrada', resultado: 'Confirmado', motivo: null, operador: 'porteria@ejemplo.test',
+      ocurridoEn: '2026-01-10T03:00:00Z', zonaHoraria: 'America/Bogota', vehiculos: ['ABC123'],
+    }
+    const REPORTE = {
+      organizacion: 'Org', identificacion: null, contacto: null, piePagina: null, colorPrimario: '#0B5FFF', logoDataUri: null, generadoEn: '2026-12-02T15:00:00Z',
+      generadoPor: 'porteria@ejemplo.test', filtros: [], registros: [MOVIMIENTO], total: 1,
+    }
+    function simularHistorial() {
+      return vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+        const url = String(entrada)
+        if (url.includes(MIS_MODULOS)) return respuestaJson(modulosPermitidos('control_accesos'))
+        if (url.includes('/api/accesos/opciones')) return respuestaJson(OPCIONES)
+        if (url.includes('/api/accesos/historial/reporte')) return respuestaJson(REPORTE)
+        if (url.includes('/api/accesos/historial')) return respuestaJson({ registros: [MOVIMIENTO], total: 1, pagina: 1, tamano: 50 })
+        if (url.includes('/api/accesos?')) return respuestaJson({ registros: [], total: 0, pagina: 1, tamano: 20 })
+        return respuestaJson([])
+      })
+    }
+    const consultas = (fetch: ReturnType<typeof simularHistorial>, ruta: string) =>
+      fetch.mock.calls.map(([u]) => String(u)).filter((u) => u.includes(ruta)).map((u) => new URL(u, 'http://x').searchParams)
+
+    it('combina placa normalizada y rango de fechas, muestra la placa y la hora local de la sede', async () => {
+      const user = userEvent.setup()
+      const fetch = simularHistorial()
+      renderApp('/control-accesos')
+      await user.click(await screen.findByRole('tab', { name: /Historial/ }, { timeout: 5000 }))
+
+      await user.type(await screen.findByLabelText('Placa del vehículo'), 'abc 12')
+      fireEvent.change(screen.getByLabelText('Fecha inicial'), { target: { value: '2026-01-09' } })
+      fireEvent.change(screen.getByLabelText('Fecha final'), { target: { value: '2026-01-09' } })
+      await waitFor(() => expect(consultas(fetch, '/api/accesos/historial?').some((p) => p.get('placa') === 'ABC12' && p.get('desde') === '2026-01-09' && p.get('hasta') === '2026-01-09')).toBe(true), { timeout: 3000 })
+      const fila = (await screen.findByText('ABC123')).closest('tr')!
+      // 03:00 UTC del 10 de enero es el 9 de enero en Bogotá.
+      expect(within(fila).getByText(/^9\/01\/2026/)).toBeInTheDocument()
+    }, 20_000)
+
+    it('no consulta con un rango invertido y lo explica', async () => {
+      const user = userEvent.setup()
+      const fetch = simularHistorial()
+      renderApp('/control-accesos')
+      await user.click(await screen.findByRole('tab', { name: /Historial/ }, { timeout: 5000 }))
+      fireEvent.change(await screen.findByLabelText('Fecha inicial'), { target: { value: '2026-02-10' } })
+      fireEvent.change(screen.getByLabelText('Fecha final'), { target: { value: '2026-02-01' } })
+
+      expect(await screen.findByText('La fecha inicial no puede ser posterior a la fecha final.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Exportar PDF/ })).toBeDisabled()
+      expect(consultas(fetch, '/api/accesos/historial').some((p) => p.get('desde') === '2026-02-10' && p.get('hasta') === '2026-02-01')).toBe(false)
+    }, 20_000)
+
+    it('«Exportar PDF» pide el reporte con exactamente los filtros del listado y ya no ofrece CSV', async () => {
+      const user = userEvent.setup()
+      const fetch = simularHistorial()
+      pdf.descargar.mockClear()
+      renderApp('/control-accesos')
+      await user.click(await screen.findByRole('tab', { name: /Historial/ }, { timeout: 5000 }))
+      expect(screen.queryByRole('button', { name: /CSV/ })).not.toBeInTheDocument()
+
+      await user.click(await screen.findByRole('button', { name: 'Hoy' }))
+      await user.type(screen.getByLabelText('Placa del vehículo'), 'abc-123')
+      await screen.findByText('ABC123')
+      await waitFor(() => expect(consultas(fetch, '/api/accesos/historial?').some((p) => p.get('placa') === 'ABC123')).toBe(true), { timeout: 3000 })
+      await user.click(screen.getByRole('button', { name: /Exportar PDF/ }))
+
+      await waitFor(() => expect(pdf.descargar).toHaveBeenCalledWith(REPORTE))
+      const listado = consultas(fetch, '/api/accesos/historial?').at(-1)!
+      const reporte = consultas(fetch, '/api/accesos/historial/reporte').at(-1)!
+      listado.delete('pagina')
+      expect(Object.fromEntries(reporte)).toEqual(Object.fromEntries(listado))
+      expect(reporte.get('placa')).toBe('ABC123')
+      expect(reporte.get('desde')).toBeTruthy()
+      expect(await screen.findByText(/PDF generado con 1 movimiento/)).toBeInTheDocument()
+    }, 20_000)
+  })
 })

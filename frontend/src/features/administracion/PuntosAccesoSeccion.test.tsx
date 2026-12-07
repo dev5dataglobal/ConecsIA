@@ -40,7 +40,7 @@ describe('Puntos de acceso', () => {
     guardarAccessToken(tokenFalso({ sub: '9', organization_id: '1' }))
     renderApp('/administracion/puntos-acceso')
 
-    expect(await screen.findByRole('heading', { name: 'Entrada de parqueadero' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Entrada de parqueadero' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText('Solo entradas')).toBeInTheDocument()
     expect(screen.getByText('Común de la zona empresarial')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Eliminar Entrada de parqueadero' })).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('Puntos de acceso', () => {
     guardarAccessToken(tokenFalso({ sub: '9', organization_id: '1' }))
     renderApp('/administracion/puntos-acceso')
 
-    expect(await screen.findByRole('heading', { name: 'Entrada de parqueadero' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Entrada de parqueadero' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nuevo punto de acceso/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Editar Entrada/ })).not.toBeInTheDocument()
   })

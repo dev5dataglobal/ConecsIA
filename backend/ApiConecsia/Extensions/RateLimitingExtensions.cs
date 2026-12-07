@@ -20,6 +20,9 @@ public static class RateLimitingExtensions
     /// <summary>Carnet digital público (lectura del QR): 30 consultas por IP por minuto, además del límite global.</summary>
     public const string PoliticaCarnet = "carnet";
 
+    /// <summary>Invitación pública (RF-12): 20 consultas o respuestas por IP por minuto, además del límite global.</summary>
+    public const string PoliticaInvitacion = "invitacion";
+
     public static IServiceCollection AddGlobalRateLimiting(
         this IServiceCollection services)
     {
@@ -47,6 +50,16 @@ public static class RateLimitingExtensions
                     {
                         PermitLimit = 5,
                         Window = TimeSpan.FromHours(1),
+                        QueueLimit = 0
+                    }));
+
+            options.AddPolicy(PoliticaInvitacion, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));
 

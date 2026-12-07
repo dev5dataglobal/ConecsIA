@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -30,7 +30,7 @@ public sealed partial class AccesosController
     /// <response code="200">Entrada confirmada (o réplica idempotente).</response>
     /// <response code="409">Ingreso denegado: el cuerpo incluye <c>motivos</c>; el intento queda registrado.</response>
     [HttpPost("{id:int}/entrada")]
-    [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Anadir)]
+    [RequiereModulo(AccionModulo.Anadir, CodigosModulo.ControlAccesos, CodigosModulo.Registro)]
     public async Task<IActionResult> RegistrarEntrada(int id, [FromBody] MovimientoAccesoEntrada request, [FromHeader(Name = CabeceraIdempotencia)] string? clave, CancellationToken ct)
     {
         if (ClaveInvalida(ref clave) is { } faltante) return faltante;
@@ -63,6 +63,8 @@ public sealed partial class AccesosController
         if (!await Db.Areas.AnyAsync(x => x.IdArea == registro.IdArea && x.Activo, ct)) bloqueos.Add("El destino está inactivo.");
         if (await Db.Permanencias.AnyAsync(x => x.IdPersona == registro.IdPersona && x.IdSede == registro.IdSede && x.Estado == "Abierta", ct))
             bloqueos.Add("La persona ya está dentro de esta sede; registra antes su salida.");
+        // RF-12: con invitación, solo ingresa si el visitante la aceptó (pendiente, rechazada, con inconsistencias, vencida o cancelada bloquean siempre).
+        if (await invitaciones.MotivoBloqueoAsync(registro, local, ct) is { } bloqueoInvitacion) bloqueos.Insert(0, bloqueoInvitacion);
         var alertar = evaluacion.Horario.Count > 0 && await ModoFueraHorarioAsync(ct) == "Alertar";
         if (bloqueos.Count > 0 || (evaluacion.Horario.Count > 0 && !alertar))
             return await DenegarAsync(transaccion, registro, punto, "Entrada", StatusCodes.Status409Conflict, [.. bloqueos, .. evaluacion.Horario], ct);
@@ -106,6 +108,7 @@ public sealed partial class AccesosController
         }
         Auditar(OrganizacionActiva, "RegistrarEntrada", Entidad, id.ToString(), null,
             new { visita.IdVisita, movimiento.IdMovimiento, permanencia.IdPermanencia, punto.IdPuntoAcceso, OcurridoEn = ahora });
+        await invitaciones.RegistrarIngresoAsync(registro, idUsuario, movimiento.IdMovimiento, ct);
         if (alertar)
             Auditar(OrganizacionActiva, "IngresoFueraDeHorario", Entidad, id.ToString(), null, new { Motivos = evaluacion.Horario, movimiento.IdMovimiento }, "Alerta");
         return await ConfirmarAsync(transaccion, new MovimientoConfirmadoDto
@@ -118,7 +121,7 @@ public sealed partial class AccesosController
     /// <summary>Registra la salida que cierra la permanencia abierta. No evalúa la vigencia (una revocación posterior no la impide).</summary>
     /// <response code="409">Salida repetida o inconsistente: no se modifica el historial.</response>
     [HttpPost("permanencias/{idPermanencia:int}/salida")]
-    [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Editar)]
+    [RequiereModulo(AccionModulo.Editar, CodigosModulo.ControlAccesos, CodigosModulo.Registro)]
     public async Task<IActionResult> RegistrarSalida(int idPermanencia, [FromBody] MovimientoAccesoEntrada request, [FromHeader(Name = CabeceraIdempotencia)] string? clave, CancellationToken ct)
     {
         if (ClaveInvalida(ref clave) is { } faltante) return faltante;
@@ -179,7 +182,7 @@ public sealed partial class AccesosController
 
     /// <summary>Personas dentro de la instalación (permanencias abiertas). La pantalla la vuelve a pedir periódicamente.</summary>
     [HttpGet("presencia")]
-    [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Consultar)]
+    [RequiereModulo(AccionModulo.Consultar, CodigosModulo.ControlAccesos, CodigosModulo.Registro)]
     public async Task<ActionResult<IEnumerable<PresenciaAccesoDto>>> Presencia([FromQuery] int? idSede = null, CancellationToken ct = default)
     {
         var alcance = await SedesAlcanceAsync(ct);
@@ -213,47 +216,89 @@ public sealed partial class AccesosController
         return Ok(filas);
     }
 
-    /// <summary>Historial de movimientos (entradas, salidas e intentos denegados) por persona, anfitrión, sede, vehículo y fechas.</summary>
-    /// <param name="placa">Movimientos de registros que incluyen ese vehículo.</param>
-    /// <param name="desde">Fecha UTC inicial (inclusive).</param>
-    /// <param name="hasta">Fecha UTC final (inclusive).</param>
+    /// <summary>
+    /// Historial de movimientos (entradas, salidas e intentos denegados) por persona, anfitrión, sede, vehículo y fechas.
+    /// Los filtros se combinan (Y). Las fechas son días calendario en la zona horaria de la sede de cada movimiento: «hasta»
+    /// incluye el día completo. Cada fila trae las placas de los vehículos del registro de acceso.
+    /// </summary>
+    /// <param name="filtro">Placa: búsqueda parcial normalizada (sin espacios ni guiones, sin distinguir mayúsculas).</param>
+    /// <response code="400">La fecha inicial es posterior a la final.</response>
     [HttpGet("historial")]
     [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Consultar)]
     public async Task<ActionResult<PaginaHistorialDto>> Historial([FromQuery] FiltroHistorial filtro, [FromQuery] int pagina = 1, [FromQuery] int tamano = 50, CancellationToken ct = default)
     {
+        if (ValidarFiltroHistorial(filtro) is { } invalido) return invalido;
         pagina = Math.Max(1, pagina);
         tamano = Math.Clamp(tamano, 1, 200);
         var query = await FiltrarHistorialAsync(filtro, ct);
         var total = await query.CountAsync(ct);
         var filas = await ProyectarMovimientos(query).OrderByDescending(x => x.OcurridoEn).ThenByDescending(x => x.IdMovimiento)
             .Skip((pagina - 1) * tamano).Take(tamano).ToListAsync(ct);
+        await AgregarVehiculosAsync(filas, ct);
         return Ok(new PaginaHistorialDto { Registros = filas, Total = total, Pagina = pagina, Tamano = tamano });
     }
 
-    /// <summary>Exporta el historial filtrado a CSV (UTF-8 con BOM, abre en Excel). Máximo 50 000 filas; la exportación se audita.</summary>
-    [HttpGet("historial/exportar")]
+    /// <summary>Máximo de movimientos de un reporte PDF: por encima se pide acotar fechas o filtros.</summary>
+    public const int MaximoReporteHistorial = 5_000;
+
+    /// <summary>
+    /// Datos del reporte PDF «Historial de Control de Acceso» (ADR-034): exactamente los movimientos de los filtros recibidos
+    /// (los mismos del listado), la marca institucional (logo y nombre de la configuración de Marca y correo; la de la sede
+    /// si se filtró por una sede personalizada), los filtros aplicados en texto y el instante de generación. El documento lo
+    /// compone el navegador; la exportación se audita aquí con los filtros y el número de filas. Reemplaza la exportación CSV.
+    /// </summary>
+    /// <response code="400">Fechas invertidas o más de <see cref="MaximoReporteHistorial"/> movimientos.</response>
+    [HttpGet("historial/reporte")]
     [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Consultar)]
-    [Produces("text/csv")]
-    public async Task<IActionResult> ExportarHistorial([FromQuery] FiltroHistorial filtro, CancellationToken ct)
+    public async Task<ActionResult<ReporteHistorialDto>> ReporteHistorial(
+        [FromQuery] FiltroHistorial filtro, [FromServices] MarcaService marcas, [FromServices] AlmacenamientoArchivos archivos, CancellationToken ct)
     {
-        const int Maximo = 50_000;
-        var filas = await ProyectarMovimientos(await FiltrarHistorialAsync(filtro, ct)).OrderByDescending(x => x.OcurridoEn).Take(Maximo + 1).ToListAsync(ct);
-        if (filas.Count > Maximo) return Invalido($"El resultado supera {Maximo:N0} filas: acota el rango de fechas o los filtros.");
-        var csv = new StringBuilder();
-        csv.AppendLine("Fecha UTC,Tipo,Resultado,Documento,Persona,Sede,Destino,Anfitrión,Punto de acceso,Operador,Registro de acceso,Motivo");
-        foreach (var f in filas)
-            csv.AppendLine(string.Join(",", new[]
+        if (ValidarFiltroHistorial(filtro) is { } invalido) return invalido;
+        var filas = await ProyectarMovimientos(await FiltrarHistorialAsync(filtro, ct))
+            .OrderByDescending(x => x.OcurridoEn).ThenByDescending(x => x.IdMovimiento).Take(MaximoReporteHistorial + 1).ToListAsync(ct);
+        if (filas.Count > MaximoReporteHistorial)
+            return Invalido($"El resultado supera {MaximoReporteHistorial:N0} movimientos: acota el rango de fechas o los filtros para generar el PDF.");
+        await AgregarVehiculosAsync(filas, ct);
+
+        // Solo una sede del alcance puede aportar su marca; si no, la configuración general de la organización.
+        var alcance = await SedesAlcanceAsync(ct);
+        int? sedeMarca = filtro.IdSede is int s && (alcance == null || alcance.Contains(s)) ? s : null;
+        var marca = await marcas.ResolverAsync(OrganizacionActiva, sedeMarca, ct);
+        string? logo = null;
+        if (marca.IdArchivoLogo is Guid idLogo && await archivos.AbrirAsync(idLogo, ct) is { } abierto)
+        {
+            await using var flujo = abierto.Contenido;
+            if (abierto.Archivo.TamanoBytes <= AlmacenamientoArchivos.TamanoMaximoImagen)
             {
-                f.OcurridoEn.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), f.TipoMovimiento, f.Resultado, f.DocumentoPersona, f.Persona,
-                f.Sede, f.Area, f.Anfitrion, f.PuntoAcceso, f.Operador, f.IdAutorizacion?.ToString(CultureInfo.InvariantCulture), f.Motivo,
-            }.Select(Csv)));
-        Auditar(OrganizacionActiva, "ExportarHistorial", "MovimientoAcceso", "historial", null, new { Filtro = filtro, Filas = filas.Count });
+                using var memoria = new MemoryStream();
+                await flujo.CopyToAsync(memoria, ct);
+                logo = $"data:{abierto.Archivo.TipoContenido};base64,{Convert.ToBase64String(memoria.ToArray())}";
+            }
+        }
+        var organizacion = await Db.Organizaciones.AsNoTracking().Where(x => x.IdOrganizacion == OrganizacionActiva)
+            .Select(x => new { x.Nombre, x.Identificacion, x.Correo, x.Telefono }).SingleAsync(ct);
+        var usuario = User.IdUsuario();
+        var generadoPor = await Db.Usuarios.AsNoTracking().Where(x => x.IdUsuario == usuario).Select(x => x.Correo).SingleOrDefaultAsync(ct);
+
+        Auditar(OrganizacionActiva, "ExportarHistorial", "MovimientoAcceso", "historial", null, new { Formato = "PDF", Filtro = filtro, Filas = filas.Count });
         await Db.SaveChangesAsync(ct);
-        return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), "text/csv; charset=utf-8",
-            $"historial-accesos-{DateTime.UtcNow:yyyyMMddHHmm}.csv");
+        return Ok(new ReporteHistorialDto
+        {
+            Organizacion = marca.Nombre,
+            Identificacion = organizacion.Identificacion,
+            Contacto = string.Join(" · ", new[] { organizacion.Correo, organizacion.Telefono }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            PiePagina = marca.PiePagina,
+            ColorPrimario = marca.ColorPrimario,
+            LogoDataUri = logo,
+            GeneradoEn = DateTime.UtcNow,
+            GeneradoPor = generadoPor,
+            Filtros = await DescribirFiltrosAsync(filtro, ct),
+            Registros = filas,
+            Total = filas.Count,
+        });
     }
 
-    /// <summary>Bitácora inmutable del registro: eventos del registro, de sus vehículos/dispositivos y de sus episodios.</summary>
+    /// <summary>Bitácora inmutable del registro: eventos del registro, de su invitación (RF-12), de sus vehículos/dispositivos y de sus episodios.</summary>
     [HttpGet("{id:int}/bitacora")]
     [RequiereModulo(CodigosModulo.ControlAccesos, AccionModulo.Consultar)]
     public async Task<ActionResult<IEnumerable<EventoBitacoraDto>>> Bitacora(int id, CancellationToken ct)
@@ -266,7 +311,7 @@ public sealed partial class AccesosController
         // auditoria no tiene filtro global (id_organizacion admite nulo): se filtra explícitamente por la organización activa.
         return Ok(await Db.Auditorias.AsNoTracking()
             .Where(x => x.IdOrganizacion == organizacion &&
-                ((x.Entidad == Entidad && x.IdRegistro == idTexto) || (x.Entidad == EntidadObjeto && objetos.Contains(x.IdRegistro)) || (x.Entidad == "Visita" && visitas.Contains(x.IdRegistro))))
+                (((x.Entidad == Entidad || x.Entidad == EntidadInvitacion) && x.IdRegistro == idTexto) || (x.Entidad == EntidadObjeto && objetos.Contains(x.IdRegistro)) || (x.Entidad == "Visita" && visitas.Contains(x.IdRegistro))))
             .OrderBy(x => x.OcurridoEn).ThenBy(x => x.IdAuditoria)
             .Select(x => new EventoBitacoraDto
             {
@@ -308,17 +353,67 @@ public sealed partial class AccesosController
         if (f.IdAnfitrion is int an) q = q.Where(m => Db.Autorizaciones.Any(a => a.IdAutorizacion == m.IdAutorizacion && a.IdMembresiaResponsable == an));
         if (f.IdSede is int s) q = q.Where(m => m.IdSede == s);
         if (f.IdArea is int ar) q = q.Where(m => Db.Autorizaciones.Any(a => a.IdAutorizacion == m.IdAutorizacion && a.IdArea == ar));
-        if (Limpiar(f.Placa) is { } placa)
+        if (Limpiar(f.Placa) is { } placa && ReglasPersona.NormalizarPlaca(placa) is { Length: > 0 } normalizada)
         {
-            var normalizada = ReglasPersona.NormalizarPlaca(placa);
+            // Búsqueda parcial sobre la placa normalizada (mayúsculas, sin espacios ni guiones): «abc 1» encuentra ABC123.
+            var patron = $"%{normalizada.Replace("\\", "").Replace("%", "").Replace("_", "")}%";
             q = q.Where(m => Db.AutorizacionesObjeto.Any(o => o.IdAutorizacion == m.IdAutorizacion && o.TipoObjeto == "Vehiculo"
-                && Db.Vehiculos.Any(v => v.IdVehiculo == o.IdVehiculo && v.PlacaNormalizada == normalizada)));
+                && Db.Vehiculos.Any(v => v.IdVehiculo == o.IdVehiculo && EF.Functions.Like(v.PlacaNormalizada, patron))));
         }
         if (Limpiar(f.Tipo) is { } tipo) q = q.Where(m => m.TipoMovimiento == tipo);
         if (Limpiar(f.Resultado) is { } resultado) q = q.Where(m => m.Resultado == resultado);
-        if (f.Desde is DateOnly d) { var desde = d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc); q = q.Where(m => m.OcurridoEn >= desde); }
-        if (f.Hasta is DateOnly h) { var hasta = h.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc); q = q.Where(m => m.OcurridoEn < hasta); }
+        // Días calendario en la hora local de la sede del movimiento (timestamptz AT TIME ZONE zona): «hasta» incluye todo el día.
+        if (f.Desde is DateOnly d)
+        {
+            var desde = d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+            q = q.Where(m => Db.Sedes.Any(s => s.IdSede == m.IdSede && TimeZoneInfo.ConvertTimeBySystemTimeZoneId(m.OcurridoEn, s.ZonaHoraria) >= desde));
+        }
+        if (f.Hasta is DateOnly h)
+        {
+            var hasta = h.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+            q = q.Where(m => Db.Sedes.Any(s => s.IdSede == m.IdSede && TimeZoneInfo.ConvertTimeBySystemTimeZoneId(m.OcurridoEn, s.ZonaHoraria) < hasta));
+        }
         return q;
+    }
+
+    private ObjectResult? ValidarFiltroHistorial(FiltroHistorial f) =>
+        f.Desde is DateOnly d && f.Hasta is DateOnly h && d > h ? Invalido("La fecha inicial no puede ser posterior a la fecha final.") : null;
+
+    /// <summary>Placas de los vehículos de cada registro de acceso de las filas (una consulta para toda la página).</summary>
+    private async Task AgregarVehiculosAsync(List<MovimientoHistorialDto> filas, CancellationToken ct)
+    {
+        var ids = filas.Where(x => x.IdAutorizacion is not null).Select(x => x.IdAutorizacion!.Value).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var placas = await (
+            from o in Db.AutorizacionesObjeto.AsNoTracking()
+            join v in Db.Vehiculos.AsNoTracking() on o.IdVehiculo equals v.IdVehiculo
+            where o.IdAutorizacion != null && ids.Contains(o.IdAutorizacion.Value) && o.TipoObjeto == "Vehiculo"
+            orderby v.Placa
+            select new { IdAutorizacion = o.IdAutorizacion!.Value, v.Placa }).ToListAsync(ct);
+        var porRegistro = placas.GroupBy(x => x.IdAutorizacion).ToDictionary(g => g.Key, g => g.Select(x => x.Placa).Distinct().ToList());
+        foreach (var fila in filas)
+            if (fila.IdAutorizacion is int id && porRegistro.TryGetValue(id, out var lista)) fila.Vehiculos = lista;
+    }
+
+    /// <summary>Filtros aplicados en texto legible (nombres, no identificadores) para el encabezado del reporte.</summary>
+    private async Task<List<FiltroAplicadoDto>> DescribirFiltrosAsync(FiltroHistorial f, CancellationToken ct)
+    {
+        var lista = new List<FiltroAplicadoDto>();
+        void Agregar(string etiqueta, string? valor) { if (!string.IsNullOrWhiteSpace(valor)) lista.Add(new FiltroAplicadoDto { Etiqueta = etiqueta, Valor = valor }); }
+        Agregar("Fecha inicial", f.Desde?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "Sin límite");
+        Agregar("Fecha final", f.Hasta?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "Sin límite");
+        if (Limpiar(f.Placa) is { } placa) Agregar("Placa", ReglasPersona.NormalizarPlaca(placa));
+        Agregar("Persona o documento", Limpiar(f.Buscar));
+        if (f.IdPersona is int p)
+            Agregar("Persona", await Db.Personas.AsNoTracking().Where(x => x.IdPersona == p).Select(x => x.Nombres + " " + x.Apellidos).SingleOrDefaultAsync(ct));
+        if (f.IdSede is int s) Agregar("Sede", await Db.Sedes.AsNoTracking().Where(x => x.IdSede == s).Select(x => x.Nombre).SingleOrDefaultAsync(ct) ?? $"#{s}");
+        if (f.IdArea is int ar) Agregar("Destino", await Db.Areas.AsNoTracking().Where(x => x.IdArea == ar).Select(x => x.Nombre).SingleOrDefaultAsync(ct) ?? $"#{ar}");
+        if (f.IdAnfitrion is int an)
+            Agregar("Anfitrión", await Db.MembresiasOrganizacion.AsNoTracking().Where(x => x.IdMembresia == an)
+                .Select(x => Db.Usuarios.Where(u => u.IdUsuario == x.IdUsuario).Select(u => u.Correo).FirstOrDefault()).SingleOrDefaultAsync(ct) ?? $"#{an}");
+        Agregar("Movimiento", Limpiar(f.Tipo));
+        Agregar("Resultado", Limpiar(f.Resultado) switch { "Confirmado" => "Confirmados", "Denegado" => "Intentos denegados", var r => r });
+        return lista;
     }
 
     private IQueryable<MovimientoHistorialDto> ProyectarMovimientos(IQueryable<MovimientoAcceso> origen) =>
@@ -330,20 +425,12 @@ public sealed partial class AccesosController
         {
             IdMovimiento = m.IdMovimiento, IdAutorizacion = m.IdAutorizacion, IdPersona = p.IdPersona, Persona = p.Nombres + " " + p.Apellidos,
             DocumentoPersona = p.NumeroDocumento, Sede = s.Nombre, PuntoAcceso = z.Nombre, TipoMovimiento = m.TipoMovimiento, Resultado = m.Resultado,
-            Motivo = m.MotivoDenegacion ?? m.Observacion, OcurridoEn = m.OcurridoEn,
+            Motivo = m.MotivoDenegacion ?? m.Observacion, OcurridoEn = m.OcurridoEn, ZonaHoraria = s.ZonaHoraria,
             Area = Db.Autorizaciones.Where(a => a.IdAutorizacion == m.IdAutorizacion).Select(a => Db.Areas.Where(x => x.IdArea == a.IdArea).Select(x => x.Nombre).FirstOrDefault()).FirstOrDefault(),
             Anfitrion = Db.Autorizaciones.Where(a => a.IdAutorizacion == m.IdAutorizacion)
                 .Select(a => Db.Usuarios.Where(u => Db.MembresiasOrganizacion.Any(mo => mo.IdMembresia == a.IdMembresiaResponsable && mo.IdUsuario == u.IdUsuario)).Select(u => u.Correo).FirstOrDefault()).FirstOrDefault(),
             Operador = Db.Usuarios.Where(u => u.IdUsuario == m.IdUsuarioRegistra).Select(u => u.Correo).FirstOrDefault(),
         };
-
-    private static string Csv(string? valor)
-    {
-        if (string.IsNullOrEmpty(valor)) return "";
-        // Neutraliza fórmulas (inyección CSV) y escapa comillas.
-        if (valor[0] is '=' or '+' or '-' or '@' or '\t' or '\r') valor = "'" + valor;
-        return valor.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{valor.Replace("\"", "\"\"")}\"" : valor;
-    }
 
     private ObjectResult? ClaveInvalida(ref string? clave)
     {

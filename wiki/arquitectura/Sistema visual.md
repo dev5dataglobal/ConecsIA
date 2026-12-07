@@ -3,7 +3,7 @@ tipo: arquitectura
 estado: implementado
 fuentes: [Paleta de colores 2026-10-17, Mockup Figma ConecsIA]
 relacionados: [ADR-015, HU-002, HU-013, D-01]
-actualizado: 2026-12-01
+actualizado: 2026-12-02
 tags: [conecsia, frontend, diseno]
 ---
 
@@ -61,3 +61,53 @@ Tipografía: Inter (Google Fonts), igual que el mockup.
 > - **KPI de Control de accesos** (personas registradas hoy, vehículos, horario, % válidos): la API de registros no los expone; no se inventaron. Requiere endpoint.
 > - Login y página de presentación conservan su tema propio; migrarlos a los tokens es una fase aparte.
 > - Revisión visual con datos reales de Personas, Dashboard, Carnet y modales de formulario; el diagnóstico automático solo cubrió Control de accesos y Administración (Usuarios).
+>
+> *Actualización 2026-12-02:* campana, logo/mascota (provisionales) y KPI reales de Control de accesos quedaron resueltos en la fase 2 (abajo).
+
+## Fase 2 del rediseño 2026-12-02 (cierre de brecha con la referencia) — **Implementado**, verificado en navegador con datos simulados
+> [!note] Alcance
+> Segunda iteración sobre la misma captura de «Control de accesos». Solo presentación: sin cambios en API, permisos, rutas, validaciones ni identificadores; los textos y nombres accesibles que usan las pruebas se conservan.
+
+**Diagnóstico (2026-12-02).** La base de la fase 1 estaba completa (tokens, biblioteca `ad-*`, banner, drawer). Brechas frente a la referencia: sin logo ni mascota, sin campana, grupos del menú como rótulos en mayúsculas, celdas de Control de accesos sin avatar ni iconos, sin indicadores, paginación sin números, sin botón de refrescar, y colores ajenos a la paleta en Personas (azul de «Gestionar acceso»), Dashboard (tono «azul») y Carnet (grises pizarra).
+
+**Nuevas piezas del Design System**
+| Pieza | Archivo | Uso |
+|---|---|---|
+| `LogoConecsia`, `MascotaConecsia` | `frontend/src/shared/ui/Marca.tsx` | SVG originales y decorativos (`aria-hidden`); colores desde `var(--marca-*)` |
+| `Indicador` (KPI) + prop `resumen` de `Marco` | `administracion/componentes.tsx` | Tarjeta con icono y tono (`morado`, `lima`, `lila`, `noche`); clicable con `aria-pressed` |
+| `Paginacion` | `componentes.tsx` | «N registros · Página X de Y», Anterior / números / Siguiente |
+| `CeldaPersona` | `componentes.tsx` | Avatar de iniciales + nombre + dato secundario |
+| `Filtro` con `icono` | `componentes.tsx` | Selector con icono a la izquierda |
+| `.ad-dato`, `.ad-herramientas-fin`, `.ad-accion[data-icono='flecha']` | `administracion.css` | Dato de celda con icono, acciones al final de la barra, «ver detalle» en píldora |
+| Token `--marca-morado-claro` | `styles/tokens.css` | Reemplaza el `#7b66ea` repetido en degradados |
+
+**Layout.** Lateral de 17.5rem con logo, grupos como ítems con icono y chevron (el que contiene la página activa se resalta), submódulos con sangría y guía vertical, «General» sin encabezado (Dashboard directo), lema «Innovación que conecta» al pie. Cabecera con **campana de notificaciones**: abre un panel con estado vacío honesto («Estás al día…»); sin contador ni avisos simulados porque no hay servicio.
+
+**Banner (`Cabecera`).** Icono en mosaico con sello lima, onda lima decorativa y mascota a la derecha (≥1280 px; `mascota={false}` la quita). El Dashboard reutiliza la mascota en su banda.
+
+**Control de accesos.** Indicadores **con datos reales de la API** (sin cifras inventadas): registros totales (`GET /api/accesos?tamano=1`), por aprobar (`estado=Pendiente`), personas dentro (`/presencia`) y, con permiso de vehículos o dispositivos, objetos dentro (`/objetos-dentro`). «Por aprobar» aplica el filtro de estado; «Personas dentro» abre esa pestaña. Comparten la clave `['accesos', …]`, así que se refrescan tras cada mutación. Tabla con avatar, categoría con icono, fechas, vehículos y sede con iconos, botón de refrescar (`refetch`) y paginación compartida (también en Historial).
+
+> [!note] Desviaciones deliberadas respecto a la captura
+> - Los KPI de la captura (personas registradas hoy, vehículos registrados, horario de operación, % de accesos válidos) **no existen en la API**; se usaron los cuatro indicadores reales anteriores. Las mini-gráficas no se dibujan: no hay serie temporal y una línea decorativa sugeriría datos que no existen.
+> - No se agregó botón «Filtrar»: los filtros se aplican al instante; un botón sin efecto sería un control falso.
+> - Logo y mascota son ilustraciones propias provisionales; reemplazar por los activos oficiales cuando se entreguen (**D-65**).
+
+**Colores.** Personas (`Gestionar acceso` → lila; `Asociar` → lima; permisos con tokens de aviso), Dashboard (tono «azul» → lila; neutro → gris de marca) y Carnet (superficies, textos y estados con tokens). **No** se tocó el color por defecto de la marca por organización (`#0B5FFF` / `#0F172A`, backend), que es configuración de negocio (**D-66**).
+
+**Verificación.** `tsc -b` limpio; `vite build` correcto; vitest **80/80** en secuencia (en paralelo, con Vite y Docker activos, fallan por *timeout* pruebas distintas en cada corrida); `oxlint` sin advertencias en los archivos tocados (las 5 existentes son de `IngresarPage`, `DispositivosPersona` y `PersonasPage`). Navegador con arnés en memoria (token y `fetch` simulados, sin cambios de código): 1600 px (Control de accesos, Usuarios, panel de notificaciones) y 390 px (drawer, banner, KPI 2×2, filtros a ancho completo, tabla con desplazamiento horizontal dentro de la tarjeta, sin desbordar la página). **No probado contra la API real**: no hubo sesión disponible.
+
+> [!todo] Pendientes de esta fase
+> - Activos oficiales de logo y mascota (D-65).
+> - Color por defecto de la marca de organización (D-66).
+> - Servicio de notificaciones (la campana ya tiene su panel).
+> - Tablas en móvil como tarjetas (hoy: desplazamiento horizontal controlado); requiere etiquetar cada celda.
+> - Login y presentación siguen con su tema propio oscuro.
+
+
+## Marca y correo rediseñado (2026-12-02) — **Implementado**, verificado en navegador con datos simulados
+- **Formulario por bloques** con icono: Identidad visual, Remitente, Textos del mensaje, Avisos de cambios. Contador de caracteres por campo (visible al enfocar o cerca del límite), ayudas y errores por campo.
+- **Color:** muestra clicable (selector nativo) + código `#RRGGBB` editable con validación en vivo; **combinaciones sugeridas** (ConecsIA, Lila, Azul, Verde, Coral, Grafito) como atajos, sin restringir la elección.
+- **Avisos de cambios** (`notificarCambios`): tarjetas de opción en lugar de un `select`; mismos valores `Reenviar`/`Ninguno`.
+- **Vista previa en vivo** (Propuesta de UX): se pide `POST /api/administracion/marca/vista-previa` sola, 600 ms después de dejar de escribir y solo con valores válidos (no guarda nada); los colores se aplican al instante sobre el último carnet. Pestañas Carnet (marco de teléfono) / Correo (con De y Asunto). Se quitó el botón «Vista previa».
+- **Barra de guardado fija** con «Cambios sin guardar» / «Todo guardado», «Descartar» y «Guardar marca» (deshabilitado si no hay cambios). Estado de marca personalizada y de logo con enlace a Organizaciones.
+- Sin cambios en API, validaciones ni permisos (`organizaciones` consultar/editar). Verificado: `tsc -b`, vitest 80/80, navegador (paleta, escritura con 1 sola petición, color inválido sin petición). Sin prueba contra la API real.

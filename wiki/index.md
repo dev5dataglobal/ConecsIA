@@ -1,7 +1,7 @@
 ---
 tipo: indice
 estado: vigente
-actualizado: 2026-12-01
+actualizado: 2026-12-02
 tags: [conecsia]
 ---
 
@@ -30,7 +30,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Fases y MVP]] — secuencia propuesta (MVP = fases 0–4)
 
 ## Decisiones
-- [[Decisiones pendientes]] — D-01..D-64
+- [[Decisiones pendientes]] — D-01..D-76
 - [[Registro de ADR]] — ADR-001..ADR-020: 9 aprobados, 11 en Propuesta
 - Aprobados 2026-10-17: ADR-001, 002, 003, 004, 005, 014, 017, 018, 020
 - [[ADR-006 Identidad y sesiones]] — Aprobada 2026-10-19: opción A (ASP.NET Core Identity + cookie); cierra D-03
@@ -44,6 +44,12 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[ADR-029 Registro de acceso unificado]] — Implementado 2026-11-04: `autorizacion` como registro de acceso, `visita` como episodio; Visitas y Autorizaciones retirados como pantallas
 - [[ADR-030 Movimientos de vehículos y dispositivos]] — Implementado 2026-11-11: `movimiento_objeto` único, solo inserción, vinculado al episodio; la salida de la persona no cierra sus objetos
 - [[ADR-031 Correo de acceso con QR firmado y outbox]] — Implementado 2026-11-25: token HMAC por organización con hash revocable, outbox con backoff, carnet público y validación operativa; D-58..D-62
+- [[ADR-032 Marca por sede con herencia campo a campo]] — Implementado 2026-12-02: configuración general + personalización por sede (solo lo que cambia), resuelta en el servidor para correo y carnet; D-68
+- [[ADR-033 Navegación por secciones de Registro y Administración]] — Implementado 2026-12-02: Registro con secciones Registro y Personas; Administración con Sedes y áreas, Puntos de acceso y Marca y correo; D-70
+- [[ADR-034 Reporte PDF del historial de accesos]] — Implementado 2026-12-02: filtros por placa parcial y días locales de la sede; PDF con marca, filtros y paginación (reemplaza CSV); D-71
+- [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]] — Implementado 2026-12-02: módulos Vehículos y Dispositivos sobre el mismo núcleo que Control de accesos; reenvío vinculado; índices únicos contra duplicados; D-73..D-76
+- [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]] — Implementado 2026-12-03: Registro con secciones Registro e Ingresos (personas dentro); Personas vuelve a /personas en Gestión
+- [[ADR-037 Preautorizaciones e invitaciones]] — Implementado 2026-12-07: invitación como capa del registro de acceso, estados centralizados, enlace opaco rotativo, QR solo con invitación aceptada
 - [[ADR-025 Sesión renovable y recuperación de contraseña]] — Implementado 2026-10-26: cookie HttpOnly de renovación («Recordarme», 8 h) y restablecimiento por correo de un solo uso
 
 ## Backlog Scrum
@@ -85,7 +91,10 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Puntos de acceso]] — puntos de acceso por sede (RF-05, ADR-028), marca común de la zona empresarial
 - [[Zonas y puntos de acceso]] — **obsoleto 2026-10-31** (reemplazado por [[Puntos de acceso]])
 - [[Visitas]] — registro de visitas, estados, entrada/salida idempotentes, permanencias y personas dentro
+- [[Vehículos y Dispositivos]] — tablas con filtros y gestión de solicitudes (solicitar, aprobar, rechazar, revocar, reenviar) sincronizada con Control de accesos (2026-12-02)
+- [[Registro]] — portería: escanear QR, registrar entrada/salida y personas dentro (2026-12-02)
 - [[Control de accesos]] — registro unificado, entradas y salidas de personas, vehículos y dispositivos (2026-11-11)
+- [[Preautorizaciones e invitaciones]] — RF-12: invitación al visitante, página pública para aceptar/rechazar/reportar, corrección y reenvío, integración con entrada y QR (2026-12-07)
 - [[Recuperación de contraseña]] — «¿Olvidaste tu contraseña?»: enlace de un solo uso con hash, validación al cargar, límites y correo en segundo plano (2026-12-01)
 - [[Correo de acceso con QR y carnet digital]] — correo al aprobar con QR inline, carnet público ACTIVO/INACTIVO, validación en portería y marca por organización (2026-11-25)
 - [[Página pública de presentación]] — landing pública `/presentacion` con formulario de contacto conectado a `POST /api/publico/contactos`
@@ -110,4 +119,5 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Opciones para decidir ADR-021]] — DbContext compartido y migraciones: impacto en Docker, CI, producción, rollback y pruebas
 - [[Integración en main antes de loop_core]] — qué integrar en main y decisiones previas al loop core
 - [[Plan - Correo de acceso con QR y carnet digital]] — Propuesta 2026-11-25: outbox, token QR firmado, carnet público, validación operativa y marca por organización; D-58..D-62
+- [[Rediseño visual (unslop) - auditoría y dirección]] — Implementado 2026-12-03, corregido 2026-12-04 (vuelve la paleta de marca y el login anterior): rediseño visual del frontend con unslop
 

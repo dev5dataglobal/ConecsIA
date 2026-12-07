@@ -56,10 +56,17 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
         _orgA = await api.CrearOrganizacionAsync($"Org QR A {_sufijo}");
         _orgB = await api.CrearOrganizacionAsync($"Org QR B {_sufijo}");
         var rolAdmin = await api.CrearRolAsync(_orgA, "Administrador");
-        foreach (var m in new[] { "personas", "control_accesos", "autorizaciones", "organizaciones" }) await api.AsignarModuloAsync(_orgA, rolAdmin, m);
+        foreach (var m in new[] { "personas", "control_accesos", "registro", "autorizaciones", "organizaciones" }) await api.AsignarModuloAsync(_orgA, rolAdmin, m);
         await api.CrearUsuarioAsync(Correo("admin"), _orgA, rolAdmin);
+        // Portería: solo el módulo Registro (escanear, entrada, salida, presencia). Gestión: solo Control de accesos.
+        var rolPorteria = await api.CrearRolAsync(_orgA, "Portería A");
+        await api.AsignarModuloAsync(_orgA, rolPorteria, "registro");
+        await api.CrearUsuarioAsync(Correo("porteriaa"), _orgA, rolPorteria);
+        var rolGestion = await api.CrearRolAsync(_orgA, "Gestión A");
+        await api.AsignarModuloAsync(_orgA, rolGestion, "control_accesos");
+        await api.CrearUsuarioAsync(Correo("gestiona"), _orgA, rolGestion);
         var rolB = await api.CrearRolAsync(_orgB, "Portería B");
-        foreach (var m in new[] { "personas", "control_accesos" }) await api.AsignarModuloAsync(_orgB, rolB, m);
+        foreach (var m in new[] { "personas", "control_accesos", "registro" }) await api.AsignarModuloAsync(_orgB, rolB, m);
         await api.CrearUsuarioAsync(Correo("porteriab"), _orgB, rolB);
 
         var ciudad = await api.ScalarAsync<int>("SELECT min(id_ciudad) FROM ciudad");
@@ -75,7 +82,13 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
 
     public async Task DisposeAsync()
     {
-        if (_host is not null) await _host.DisposeAsync();
+        if (_host is null) return;
+        // Antes de liberar el host se vacía el outbox: un mensaje pendiente lo procesaría el host de la prueba siguiente
+        // (misma base de la clase) y su correo llegaría al buzón falso equivocado.
+        var limite = DateTime.UtcNow.AddSeconds(30);
+        while (await api.ScalarAsync<long>("SELECT count(*) FROM outbox WHERE estado IN ('Pendiente', 'Procesando')") > 0 && DateTime.UtcNow < limite)
+            await Task.Delay(100);
+        await _host.DisposeAsync();
     }
 
     // ---------- Apoyo ----------
@@ -407,6 +420,43 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
     }
 
     [Fact]
+    public async Task El_modulo_registro_valida_registra_entrada_y_salida_sin_gestionar_accesos()
+    {
+        var (_, id, token) = await AprobadoConCorreoAsync();
+        var porteria = await ClienteAsync("porteriaa");
+
+        var validacion = await Leer(await porteria.PostAsJsonAsync("/api/accesos/validar-qr", new { token, idPuntoAcceso = _puntoA }), HttpStatusCode.OK);
+        Assert.Equal("ACTIVO", validacion.GetProperty("carnet").GetProperty("estado").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await porteria.GetAsync("/api/accesos/opciones")).StatusCode);
+
+        var entrada = new HttpRequestMessage(HttpMethod.Post, $"/api/accesos/{id}/entrada") { Content = JsonContent.Create(new { idPuntoAcceso = _puntoA }) };
+        entrada.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var confirmada = await Leer(await porteria.SendAsync(entrada), HttpStatusCode.OK);
+        var idPermanencia = confirmada.GetProperty("idPermanencia").GetInt32();
+
+        var presencia = await Leer(await porteria.GetAsync("/api/accesos/presencia"), HttpStatusCode.OK);
+        Assert.Contains(presencia.EnumerateArray(), x => x.GetProperty("idPermanencia").GetInt32() == idPermanencia);
+
+        var salida = new HttpRequestMessage(HttpMethod.Post, $"/api/accesos/permanencias/{idPermanencia}/salida") { Content = JsonContent.Create(new { idPuntoAcceso = _puntoA }) };
+        salida.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        Assert.Equal(HttpStatusCode.OK, (await porteria.SendAsync(salida)).StatusCode);
+        Assert.Equal("Cerrada", await api.ScalarAsync<string>("SELECT estado FROM permanencia WHERE id_permanencia = @p0", idPermanencia));
+
+        // Registro no da acceso a la gestión de registros de acceso.
+        Assert.Equal(HttpStatusCode.Forbidden, (await porteria.GetAsync("/api/accesos")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await porteria.GetAsync($"/api/accesos/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Validar_qr_ya_no_pertenece_a_control_de_accesos()
+    {
+        var (_, _, token) = await AprobadoConCorreoAsync();
+        var gestion = await ClienteAsync("gestiona");
+        Assert.Equal(HttpStatusCode.Forbidden, (await gestion.PostAsJsonAsync("/api/accesos/validar-qr", new { token })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await gestion.GetAsync("/api/accesos/presencia")).StatusCode);
+    }
+
+    [Fact]
     public async Task La_validacion_operativa_exige_sesion()
     {
         await ClienteAsync("admin");
@@ -474,6 +524,134 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
         Assert.DoesNotContain("cid:", html);
         Assert.Equal("Apartamento", previa.GetProperty("carnet").GetProperty("etiquetaDestino").GetString());
         Assert.Equal(0, await api.ScalarAsync<long>("SELECT count(*) FROM marca_organizacion WHERE id_organizacion = @p0", _orgA));
+    }
+
+    // ---------- Marca: configuración general y personalización por sede ----------
+
+    private static object General(string color, string nombre = "Torre Norte") => new
+    {
+        nombreComercial = nombre, colorPrimario = color, colorSecundario = "#222222", remitenteNombre = "Portería general",
+        textoInstrucciones = "Instrucciones generales.", idioma = "es-CO", terminologiaDestino = "Oficina", notificarCambios = "Reenviar",
+    };
+
+    [Fact]
+    public async Task La_sede_hereda_la_configuracion_general_y_su_personalizacion_prevalece_sin_afectar_otras_sedes()
+    {
+        var admin = await ClienteAsync("admin");
+        var ciudad = await api.ScalarAsync<int>("SELECT min(id_ciudad) FROM ciudad");
+        var sedeSur = await api.ScalarAsync<int>("INSERT INTO sede (id_organizacion, id_ciudad, nombre, zona_horaria, activo) VALUES (@p0, @p1, 'Sede Sur', 'UTC', true) RETURNING id_sede", _orgA, ciudad);
+        var areaSur = await api.ScalarAsync<int>("INSERT INTO area (id_organizacion, id_sede, nombre, es_comun_zona_empresarial, activo) VALUES (@p0, @p1, 'Casa 4', false, true) RETURNING id_area", _orgA, sedeSur);
+        await Leer(await admin.PutAsJsonAsync("/api/administracion/marca", General("#12AB34")), HttpStatusCode.OK);
+
+        // Sin personalización la sede hereda todo de la general.
+        var heredada = await Leer(await admin.GetAsync($"/api/administracion/marca/sedes/{_sedeA}"), HttpStatusCode.OK);
+        Assert.False(heredada.GetProperty("personalizada").GetBoolean());
+        Assert.Equal("#12AB34", heredada.GetProperty("efectiva").GetProperty("colorPrimario").GetString());
+
+        // La sede Norte personaliza solo algunos campos; los demás siguen heredando.
+        var norte = await Leer(await admin.PutAsJsonAsync($"/api/administracion/marca/sedes/{_sedeA}", new
+        {
+            colorPrimario = "#aa0000", textoInstrucciones = "Ingresa por la calle 5 con tu documento.", terminologiaDestino = "Apartamento", remitenteNombre = "  ",
+        }), HttpStatusCode.OK);
+        Assert.True(norte.GetProperty("personalizada").GetBoolean());
+        Assert.Equal("#AA0000", norte.GetProperty("personalizacion").GetProperty("colorPrimario").GetString());
+        Assert.Equal(JsonValueKind.Null, norte.GetProperty("personalizacion").GetProperty("colorSecundario").ValueKind);
+        Assert.Equal(JsonValueKind.Null, norte.GetProperty("personalizacion").GetProperty("remitenteNombre").ValueKind);
+        var efectiva = norte.GetProperty("efectiva");
+        Assert.Equal("#AA0000", efectiva.GetProperty("colorPrimario").GetString());
+        Assert.Equal("#222222", efectiva.GetProperty("colorSecundario").GetString());
+        Assert.Equal("Torre Norte", efectiva.GetProperty("nombreComercial").GetString());
+        Assert.Equal("Apartamento", efectiva.GetProperty("terminologiaDestino").GetString());
+
+        var sedes = await Leer(await admin.GetAsync("/api/administracion/marca/sedes"), HttpStatusCode.OK);
+        var resumenNorte = sedes.EnumerateArray().Single(x => x.GetProperty("idSede").GetInt32() == _sedeA);
+        var resumenSur = sedes.EnumerateArray().Single(x => x.GetProperty("idSede").GetInt32() == sedeSur);
+        Assert.True(resumenNorte.GetProperty("personalizada").GetBoolean());
+        Assert.Equal(3, resumenNorte.GetProperty("camposPersonalizados").GetInt32());
+        Assert.False(resumenSur.GetProperty("personalizada").GetBoolean());
+
+        // Correo y carnet: la sede Norte usa su personalización; la Sur, la general.
+        var idNorte = await CrearRegistroAsync(admin, await PersonaAsync(admin), _catVisitante);
+        await Aprobar(admin, idNorte);
+        await Esperar(() => _correo.Cantidad >= 1);
+        var correoNorte = _correo.Enviados[0];
+        Assert.Contains("#AA0000", correoNorte.CuerpoHtml);
+        Assert.Contains("Ingresa por la calle 5", correoNorte.CuerpoHtml);
+        Assert.Contains(">Apartamento<", correoNorte.CuerpoHtml);
+        Assert.Contains("Torre Norte", correoNorte.Asunto);
+        Assert.Equal("Portería general", correoNorte.RemitenteNombre);
+        var carnetNorte = await Carnet(Anonimo(), TokenDe(correoNorte));
+        Assert.Equal("#AA0000", carnetNorte.GetProperty("marca").GetProperty("colorPrimario").GetString());
+        Assert.Equal("Apartamento", carnetNorte.GetProperty("etiquetaDestino").GetString());
+
+        var idSur = (await Leer(await admin.PostAsJsonAsync("/api/accesos", new
+        {
+            idPersona = await PersonaAsync(admin), idCategoriaAcceso = _catVisitante, idSede = sedeSur, idArea = areaSur, idMembresiaResponsable = _membresiaAdmin,
+            modalidad = "Diaria", fechaInicio = EnDias(0), motivo = "Visita",
+        }), HttpStatusCode.Created)).GetProperty("idAutorizacion").GetInt32();
+        await Aprobar(admin, idSur);
+        await Esperar(() => _correo.Cantidad >= 2);
+        var correoSur = _correo.Enviados[1];
+        Assert.Contains("#12AB34", correoSur.CuerpoHtml);
+        Assert.DoesNotContain("#AA0000", correoSur.CuerpoHtml);
+        Assert.Contains("Instrucciones generales.", correoSur.CuerpoHtml);
+        Assert.Contains(">Oficina<", correoSur.CuerpoHtml);
+
+        // Cambiar la general no pisa lo personalizado de la sede, pero sí lo que hereda.
+        await Leer(await admin.PutAsJsonAsync("/api/administracion/marca", General("#0000CC", "Torre Norte S.A.")), HttpStatusCode.OK);
+        var tras = (await Leer(await admin.GetAsync($"/api/administracion/marca/sedes/{_sedeA}"), HttpStatusCode.OK)).GetProperty("efectiva");
+        Assert.Equal("#AA0000", tras.GetProperty("colorPrimario").GetString());
+        Assert.Equal("Torre Norte S.A.", tras.GetProperty("nombreComercial").GetString());
+        var sur = (await Leer(await admin.GetAsync($"/api/administracion/marca/sedes/{sedeSur}"), HttpStatusCode.OK)).GetProperty("efectiva");
+        Assert.Equal("#0000CC", sur.GetProperty("colorPrimario").GetString());
+
+        // Restablecer: la sede vuelve a heredar todo; queda auditado.
+        var restablecida = await Leer(await admin.DeleteAsync($"/api/administracion/marca/sedes/{_sedeA}"), HttpStatusCode.OK);
+        Assert.False(restablecida.GetProperty("personalizada").GetBoolean());
+        Assert.Equal("#0000CC", restablecida.GetProperty("efectiva").GetProperty("colorPrimario").GetString());
+        Assert.Equal(0, await api.ScalarAsync<long>("SELECT count(*) FROM marca_sede WHERE id_organizacion = @p0", _orgA));
+        Assert.Equal(1, await api.ScalarAsync<long>("SELECT count(*) FROM auditoria WHERE accion = 'CrearMarcaSede' AND id_organizacion = @p0", _orgA));
+        Assert.Equal(1, await api.ScalarAsync<long>("SELECT count(*) FROM auditoria WHERE accion = 'RestablecerMarcaSede' AND id_organizacion = @p0", _orgA));
+    }
+
+    [Fact]
+    public async Task Guardar_una_sede_sin_campos_propios_no_crea_personalizacion_y_valida_colores_y_organizacion()
+    {
+        var admin = await ClienteAsync("admin");
+        var vacia = await Leer(await admin.PutAsJsonAsync($"/api/administracion/marca/sedes/{_sedeA}", new { nombreComercial = " " }), HttpStatusCode.OK);
+        Assert.False(vacia.GetProperty("personalizada").GetBoolean());
+        Assert.Equal(0, await api.ScalarAsync<long>("SELECT count(*) FROM marca_sede WHERE id_organizacion = @p0", _orgA));
+        await Leer(await admin.PutAsJsonAsync($"/api/administracion/marca/sedes/{_sedeA}", new { colorPrimario = "rojo" }), HttpStatusCode.BadRequest);
+
+        // Sede de otra organización: no existe para A (ni para leer ni para escribir).
+        var ciudad = await api.ScalarAsync<int>("SELECT min(id_ciudad) FROM ciudad");
+        var sedeB = await api.ScalarAsync<int>("INSERT INTO sede (id_organizacion, id_ciudad, nombre, zona_horaria, activo) VALUES (@p0, @p1, 'Sede B', 'UTC', true) RETURNING id_sede", _orgB, ciudad);
+        await Leer(await admin.GetAsync($"/api/administracion/marca/sedes/{sedeB}"), HttpStatusCode.NotFound);
+        await Leer(await admin.PutAsJsonAsync($"/api/administracion/marca/sedes/{sedeB}", new { colorPrimario = "#123456" }), HttpStatusCode.NotFound);
+        Assert.DoesNotContain((await Leer(await admin.GetAsync("/api/administracion/marca/sedes"), HttpStatusCode.OK)).EnumerateArray(),
+            x => x.GetProperty("idSede").GetInt32() == sedeB);
+    }
+
+    [Fact]
+    public async Task La_vista_previa_arma_el_enlace_del_carnet_con_la_url_del_entorno_y_la_marca_de_la_sede()
+    {
+        var admin = await ClienteAsync("admin");
+        var previa = await Leer(await admin.PostAsJsonAsync("/api/administracion/marca/vista-previa", General("#12AB34")), HttpStatusCode.OK);
+        var enlace = previa.GetProperty("enlaceCarnet").GetString()!;
+        // Sesion:UrlFrontend del host de pruebas: nunca un «#» ni el host de la petición.
+        Assert.Equal("http://localhost:5173/acceso/v/vista-previa", enlace);
+        Assert.Contains($"href=\"{enlace}\"", previa.GetProperty("correoHtml").GetString());
+        Assert.DoesNotContain("href=\"#\"", previa.GetProperty("correoHtml").GetString());
+
+        await Leer(await admin.PutAsJsonAsync("/api/administracion/marca", General("#12AB34")), HttpStatusCode.OK);
+        var sede = await Leer(await admin.PostAsJsonAsync($"/api/administracion/marca/sedes/{_sedeA}/vista-previa", new { colorPrimario = "#AA0000" }), HttpStatusCode.OK);
+        Assert.Contains("#AA0000", sede.GetProperty("correoHtml").GetString());
+        Assert.Equal("Sede Norte", sede.GetProperty("carnet").GetProperty("sede").GetString());
+        Assert.Equal("Torre Norte", sede.GetProperty("carnet").GetProperty("marca").GetProperty("nombreComercial").GetString());
+        // La vista previa no guarda nada.
+        Assert.Equal(0, await api.ScalarAsync<long>("SELECT count(*) FROM marca_sede WHERE id_organizacion = @p0", _orgA));
+        // El token reservado de la vista previa nunca abre un carnet real.
+        Assert.Equal("INACTIVO", (await Carnet(Anonimo(), "vista-previa")).GetProperty("estado").GetString());
     }
 
     // ---------- Unitarias: firma de tokens y plantillas ----------

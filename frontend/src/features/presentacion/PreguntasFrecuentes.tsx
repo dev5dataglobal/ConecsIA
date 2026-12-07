@@ -2,41 +2,6 @@ import { useState } from 'react'
 import { Icono } from '../../shared/ui/Icono'
 import { PREGUNTAS } from './contenido'
 
-function IlustracionPreguntas() {
-  return (
-    <figure className="lp-faq-ilustracion" aria-hidden="true">
-      <div className="lp-faq-ilustracion-halo" />
-      <svg className="lp-faq-orbitas" viewBox="0 0 480 310" preserveAspectRatio="none">
-        <ellipse cx="240" cy="160" rx="188" ry="88" />
-        <ellipse cx="240" cy="160" rx="126" ry="142" transform="rotate(-28 240 160)" />
-      </svg>
-      <span className="lp-faq-burbuja lp-faq-burbuja-principal">
-        <span className="lp-faq-pregunta">?</span>
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="lp-faq-burbuja lp-faq-burbuja-secundaria">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="lp-faq-nodo lp-faq-nodo-1">
-        <Icono nombre="mensaje" />
-      </span>
-      <span className="lp-faq-nodo lp-faq-nodo-2">
-        <Icono nombre="documento" />
-      </span>
-      <span className="lp-faq-nodo lp-faq-nodo-3">
-        <Icono nombre="check" />
-      </span>
-      <span className="lp-faq-punto lp-faq-punto-1" />
-      <span className="lp-faq-punto lp-faq-punto-2" />
-      <span className="lp-faq-punto lp-faq-punto-3" />
-    </figure>
-  )
-}
-
 export function PreguntasFrecuentes() {
   const [abiertas, setAbiertas] = useState<Set<number>>(new Set([0]))
 
@@ -56,17 +21,13 @@ export function PreguntasFrecuentes() {
       aria-labelledby="lp-faq-titulo"
     >
       <div className="lp-seccion lp-faq-layout">
-        <div className="lp-faq-intro lp-revela">
-          <p className="lp-eyebrow">PREGUNTAS FRECUENTES</p>
+        <div className="lp-faq-intro">
+          <p className="lp-eyebrow">Preguntas frecuentes</p>
           <h2 id="lp-faq-titulo">Lo que suelen preguntarnos</h2>
-          <p className="lp-intro">Encuentra respuestas rápidas sobre la plataforma.</p>
-          <IlustracionPreguntas />
+          <p className="lp-intro">Respuestas rápidas sobre la plataforma.</p>
           <a href="#contacto" className="lp-faq-contacto">
-            <span className="lp-faq-contacto-icono">
-              <Icono nombre="mensaje" />
-            </span>
             <span>¿Tienes otra consulta? Contáctanos</span>
-            <Icono nombre="flecha" className="lp-faq-contacto-flecha" />
+            <Icono nombre="flecha" className="lp-icono lp-faq-contacto-flecha" />
           </a>
         </div>
 

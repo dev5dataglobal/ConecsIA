@@ -1,31 +1,46 @@
+/* Rediseño 2026-12-03 · método unslop de Damir Sokolovsky (@heydamir), CC BY 4.0 */
 /* Autorizaciones de vehículos y dispositivos: reutiliza ad-* y pe-*; solo añade estados, filtros y el historial. */
 .au-filtros { flex-wrap: wrap; }
-.au-fecha { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--ui-texto-3); font-size: 0.8rem; font-weight: 600; }
-.au-fecha input { min-height: 2.4rem; padding: 0 0.6rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm); background: var(--ui-superficie); color: var(--ui-texto); font: inherit; }
-.au-sub { display: block; color: var(--ui-texto-3); font-size: 0.78rem; }
+.au-fecha { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ui-texto-3); font-size: 0.8125rem; font-weight: 500; }
+.au-fecha input {
+  min-height: 2.5rem; padding: 0 0.75rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm);
+  background: var(--ui-superficie); color: var(--ui-texto); font: inherit; font-variant-numeric: tabular-nums;
+}
+.au-fecha input:focus-visible { outline: 0; border-color: var(--ui-violeta); box-shadow: var(--ui-foco); }
+.au-sub { display: block; color: var(--ui-texto-3); font-size: 0.75rem; }
 
-.au-estado-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+/* Estados: badge sobrio (fondo tenue + texto de estado, radio 6, peso 500, sin mayúsculas).
+   Clase duplicada a propósito: gana sobre la forma de píldora compartida de administracion.css sin depender del orden de carga. */
+.au-estado-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.au-estado.au-estado, .vi-estado.vi-estado { padding: 0.125rem 0.5rem; border-radius: var(--ui-radio-xs); font-size: 0.75rem; font-weight: 500; line-height: 1.25rem; text-transform: none; letter-spacing: 0; }
 .au-estado[data-estado='Pendiente'] { background: var(--ui-aviso-tenue); color: var(--ui-aviso-texto); }
-.au-estado[data-estado='Aprobada'] { background: var(--ui-exito-tenue); color: var(--ui-lima-tinta); }
+.au-estado[data-estado='Aprobada'] { background: var(--ui-exito-tenue); color: var(--ui-exito-texto); }
 .au-estado[data-estado='Rechazada'] { background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); }
-.au-estado[data-estado='Revocada'] { background: var(--ui-neutro-tenue); color: var(--ui-texto-3); }
-.au-vigencia { color: var(--ui-texto-3); font-size: 0.74rem; font-weight: 600; }
+.au-estado[data-estado='Revocada'] { background: var(--ui-neutro-tenue); color: var(--ui-texto-2); }
+.au-vigencia { color: var(--ui-texto-3); font-size: 0.75rem; font-weight: 500; }
 .au-vigencia[data-vigencia='Vigente'] { color: var(--ui-exito-texto); }
 .au-vigencia[data-vigencia='Vencida'] { color: var(--ui-rojo-texto); }
-.au-peligro { border-color: #f6c6cf; background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); box-shadow: 0 4px 12px -10px rgb(209 67 91 / 0.8); }
+
+/* Acción destructiva: secundario en tono rojo contenido, sin sombra de color. */
+.au-peligro { border-color: rgb(200 58 78 / 0.28); background: var(--ui-superficie); color: var(--ui-rojo-texto); box-shadow: none; }
 @media (hover: hover) and (pointer: fine) {
-  .au-peligro:hover { border-color: #e98b9b; background: #fbdde3; color: var(--ui-rojo-texto); }
+  .au-peligro:hover { border-color: rgb(200 58 78 / 0.45); background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); }
 }
 
-.au-historial { display: grid; gap: 0.5rem; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--ui-linea); list-style: none; }
-.au-historial li { display: grid; gap: 0.1rem; }
-.au-historial strong { color: var(--ui-texto); font-size: 0.88rem; }
-.au-historial small { color: var(--ui-texto-3); font-size: 0.78rem; }
+.au-historial { display: grid; gap: 0.5rem; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--ui-violeta-borde); list-style: none; }
+.au-historial li { display: grid; gap: 0.125rem; }
+.au-historial strong { color: var(--ui-texto); font-size: 0.875rem; font-weight: 500; }
+.au-historial small { color: var(--ui-texto-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
-.au-buscador-persona { display: grid; gap: 0.4rem; }
-.au-buscador-persona ul { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; max-height: 14rem; overflow-y: auto; }
-.au-buscador-persona li button { width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm); background: var(--ui-superficie); color: var(--ui-texto); font: inherit; text-align: left; cursor: pointer; }
-.au-buscador-persona li button:hover, .au-buscador-persona li button:focus-visible { border-color: var(--ui-violeta); outline: 0; }
+.au-buscador-persona { display: grid; gap: 0.5rem; }
+.au-buscador-persona ul { display: grid; gap: 0.25rem; max-height: 14rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.au-buscador-persona li button {
+  width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm);
+  background: var(--ui-superficie); color: var(--ui-texto); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--ui-dur-rapida) var(--ui-ease-out), background-color var(--ui-dur-rapida) var(--ui-ease-out);
+}
+.au-buscador-persona li button:hover { background: var(--ui-violeta-tenue); border-color: var(--ui-violeta-borde); }
+.au-buscador-persona li button:focus-visible { border-color: var(--ui-violeta); outline: 0; box-shadow: var(--ui-foco); }
 .au-buscador-persona small { color: var(--ui-texto-3); }
 
 @media (max-width: 40rem) {
@@ -33,7 +48,7 @@
 }
 
 /* Aprobación general: pregunta si se aprueban también los vehículos y dispositivos pendientes. */
-.au-aprobacion-general { display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0.75rem; border: 1px solid var(--ui-borde, #d8dbe6); border-radius: var(--ui-radio-sm, 8px); }
-.au-aprobacion-general legend { padding: 0 0.35rem; font-weight: 600; font-size: 0.9rem; }
-.au-aprobacion-general label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.9rem; }
-.au-aprobacion-general small { color: #64748b; }
+.au-aprobacion-general { display: grid; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0.75rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm); }
+.au-aprobacion-general legend { padding: 0 0.25rem; color: var(--ui-texto); font-size: 0.875rem; font-weight: 500; }
+.au-aprobacion-general label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.875rem; }
+.au-aprobacion-general small { color: var(--ui-texto-3); }

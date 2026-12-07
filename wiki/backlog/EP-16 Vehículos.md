@@ -26,7 +26,7 @@ Registrar vehículos por [[Organización]], asociarlos a [[Persona|personas]] y 
 ## Historias
 | ID | Historia | Tamaño | Estado | Bloqueada por |
 |---|---|---|---|---|
-| HU-047 | Registrar vehículos y asociarlos a personas y autorizaciones | M | En revisión (2026-10-26: [[Personas]] + [[Autorizaciones de vehículos y dispositivos]]) | D-31 (modelo) |
+| HU-047 | Registrar vehículos y asociarlos a personas y autorizaciones | M | En revisión (2026-10-26: [[Personas]] + [[Autorizaciones de vehículos y dispositivos]]; 2026-12-02: [[Vehículos y Dispositivos]]) | D-31 (modelo), D-73..D-76 |
 | HU-048 | Movimientos vehiculares | M | Lista para refinar (núcleo Base) | D-10 para reglas extendidas |
 
 ---

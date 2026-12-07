@@ -104,6 +104,11 @@ public sealed class VistaPreviaMarcaDto
     public string CorreoHtml { get; set; } = string.Empty;
     public CarnetDto Carnet { get; set; } = new();
     public string? LogoDataUri { get; set; }
+    /// <summary>
+    /// Enlace «Ver mi carnet de acceso» de la vista previa, armado con la dirección base del entorno (Sesion:UrlFrontend) y un
+    /// token reservado no válido. El panel lo usa para reconocer el clic y mostrar el carnet de muestra.
+    /// </summary>
+    public string EnlaceCarnet { get; set; } = string.Empty;
 }
 
 public sealed class NotificacionAccesoDto
@@ -112,8 +117,55 @@ public sealed class NotificacionAccesoDto
     public string Tipo { get; set; } = string.Empty;
     public string Estado { get; set; } = string.Empty;
     public string? Destino { get; set; }
+    /// <summary>Visitante | Responsable | Solicitante (RF-12); null = la persona del registro.</summary>
+    public string? RolDestinatario { get; set; }
     public int Intentos { get; set; }
     public string? UltimoError { get; set; }
     public DateTime CreadoEn { get; set; }
     public DateTime? EnviadoEn { get; set; }
+}
+
+/// <summary>
+/// Personalización de la marca de una sede. Cada campo null hereda el valor de la configuración general de la organización;
+/// solo se guardan los que la sede cambia.
+/// </summary>
+public sealed class MarcaSedeEntrada
+{
+    public string? NombreComercial { get; set; }
+    public string? ColorPrimario { get; set; }
+    public string? ColorSecundario { get; set; }
+    public string? RemitenteNombre { get; set; }
+    public string? RemitenteCorreo { get; set; }
+    public string? PiePagina { get; set; }
+    public string? TextoBienvenida { get; set; }
+    public string? TextoInstrucciones { get; set; }
+    public string? TerminologiaDestino { get; set; }
+}
+
+/// <summary>Sede en el selector de Marca y correo: si tiene personalización propia y cuántos campos cambia.</summary>
+public sealed class MarcaSedeResumenDto
+{
+    public int IdSede { get; set; }
+    public string Sede { get; set; } = string.Empty;
+    public bool SedeActiva { get; set; }
+    public bool Personalizada { get; set; }
+    public int CamposPersonalizados { get; set; }
+    public bool TieneLogoPropio { get; set; }
+    public DateTime? ActualizadoEn { get; set; }
+}
+
+/// <summary>
+/// Marca de una sede: lo personalizado (<see cref="Personalizacion"/>, null = hereda), la configuración general de la que hereda
+/// y el resultado efectivo que reciben su correo y su carnet.
+/// </summary>
+public sealed class MarcaSedeDto
+{
+    public int IdSede { get; set; }
+    public string Sede { get; set; } = string.Empty;
+    public bool Personalizada { get; set; }
+    public bool TieneLogoPropio { get; set; }
+    public DateTime? ActualizadoEn { get; set; }
+    public MarcaSedeEntrada Personalizacion { get; set; } = new();
+    public MarcaOrganizacionDto General { get; set; } = new();
+    public MarcaOrganizacionDto Efectiva { get; set; } = new();
 }

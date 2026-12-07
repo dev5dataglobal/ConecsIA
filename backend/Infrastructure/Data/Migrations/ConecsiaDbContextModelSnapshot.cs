@@ -714,6 +714,10 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id_autorizacion");
 
+                    b.Property<int?>("IdAutorizacionObjetoAnterior")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_autorizacion_objeto_anterior");
+
                     b.Property<int?>("IdDispositivo")
                         .HasColumnType("integer")
                         .HasColumnName("id_dispositivo");
@@ -780,6 +784,10 @@ namespace Infrastructure.Data.Migrations
 
                     b.HasIndex("IdOrganizacion", "IdAutorizacionObjeto")
                         .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "IdAutorizacionObjetoAnterior")
+                        .IsUnique()
+                        .HasFilter("id_autorizacion_objeto_anterior IS NOT NULL");
 
                     b.HasIndex("IdOrganizacion", "IdDispositivo");
 
@@ -958,6 +966,10 @@ namespace Infrastructure.Data.Migrations
                     b.Property<bool>("ExigeAnfitrion")
                         .HasColumnType("boolean")
                         .HasColumnName("exige_anfitrion");
+
+                    b.Property<bool>("ExigeInvitacion")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exige_invitacion");
 
                     b.Property<bool>("ExigeMotivo")
                         .HasColumnType("boolean")
@@ -1190,6 +1202,229 @@ namespace Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionAcceso", b =>
+                {
+                    b.Property<int>("IdInvitacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_invitacion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdInvitacion"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("CorreoDestino")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("correo_destino");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("DatosEnviados")
+                        .HasMaxLength(2000)
+                        .HasColumnType("jsonb")
+                        .HasColumnName("datos_enviados");
+
+                    b.Property<DateTime?>("EnviadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviada_en");
+
+                    b.Property<int>("Envios")
+                        .HasColumnType("integer")
+                        .HasColumnName("envios");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("IdAutorizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_autorizacion");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int>("IdUsuarioCrea")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_crea");
+
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_rechazo");
+
+                    b.Property<DateTime?>("RespondidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondida_en");
+
+                    b.Property<string>("Respuesta")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("respuesta");
+
+                    b.Property<string>("TelefonoDestino")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("telefono_destino");
+
+                    b.Property<DateTime?>("TokenExpiraEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("token_expira_en");
+
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("IdInvitacion");
+
+                    b.HasIndex("IdUsuarioCrea");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "Estado");
+
+                    b.HasIndex("IdOrganizacion", "IdAutorizacion")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "IdInvitacion")
+                        .IsUnique();
+
+                    b.ToTable("invitacion_acceso", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_invitacion_acceso_envios", "envios >= 0");
+
+                            t.HasCheckConstraint("ck_invitacion_acceso_estado", "estado IN ('PendienteEnvio','PendienteConfirmacion','Aceptada','Rechazada','ConInconsistencias','EnCorreccion','Vencida','Cancelada','IngresoRegistrado')");
+
+                            t.HasCheckConstraint("ck_invitacion_acceso_respuesta", "respuesta IS NULL OR respuesta IN ('Aceptada','Rechazada','Inconsistencia')");
+                        });
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionAccesoTransicion", b =>
+                {
+                    b.Property<long>("IdTransicion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_transicion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdTransicion"));
+
+                    b.Property<string>("ActorTipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("actor_tipo");
+
+                    b.Property<string>("EstadoAnterior")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado_anterior");
+
+                    b.Property<string>("EstadoNuevo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado_nuevo");
+
+                    b.Property<int>("IdInvitacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_invitacion");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int?>("IdUsuarioActor")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_actor");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observacion");
+
+                    b.Property<DateTime>("OcurridoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocurrido_en");
+
+                    b.HasKey("IdTransicion");
+
+                    b.HasIndex("IdUsuarioActor");
+
+                    b.HasIndex("IdOrganizacion", "IdInvitacion", "OcurridoEn");
+
+                    b.ToTable("invitacion_acceso_transicion", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_invitacion_acceso_transicion_actor", "actor_tipo IN ('Usuario','Visitante','Sistema')");
+
+                            t.HasCheckConstraint("ck_invitacion_acceso_transicion_estado", "estado_nuevo IN ('PendienteEnvio','PendienteConfirmacion','Aceptada','Rechazada','ConInconsistencias','EnCorreccion','Vencida','Cancelada','IngresoRegistrado')");
+                        });
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionCorreccion", b =>
+                {
+                    b.Property<int>("IdCorreccion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_correccion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdCorreccion"));
+
+                    b.Property<DateTime>("CorregidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("corregida_en");
+
+                    b.Property<int>("IdInvitacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_invitacion");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observacion");
+
+                    b.Property<string>("ValoresAnteriores")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores_anteriores");
+
+                    b.Property<string>("ValoresNuevos")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("jsonb")
+                        .HasColumnName("valores_nuevos");
+
+                    b.HasKey("IdCorreccion");
+
+                    b.HasIndex("IdUsuario");
+
+                    b.HasIndex("IdOrganizacion", "IdInvitacion", "CorregidaEn");
+
+                    b.ToTable("invitacion_correccion", "public");
+                });
+
             modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionEnvio", b =>
                 {
                     b.Property<int>("IdEnvio")
@@ -1234,6 +1469,84 @@ namespace Infrastructure.Data.Migrations
                     b.HasKey("IdEnvio");
 
                     b.ToTable("invitacion_envio", "public");
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionInconsistencia", b =>
+                {
+                    b.Property<int>("IdInconsistencia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_inconsistencia");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdInconsistencia"));
+
+                    b.Property<string>("Campo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("campo");
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("comentario");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<int?>("IdCorreccion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_correccion");
+
+                    b.Property<int>("IdInvitacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_invitacion");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int?>("IdUsuarioResuelve")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_resuelve");
+
+                    b.Property<DateTime>("ReportadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reportada_en");
+
+                    b.Property<DateTime?>("ResueltaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resuelta_en");
+
+                    b.Property<string>("ValorRegistrado")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("valor_registrado");
+
+                    b.Property<string>("ValorSugerido")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("valor_sugerido");
+
+                    b.HasKey("IdInconsistencia");
+
+                    b.HasIndex("IdCorreccion");
+
+                    b.HasIndex("IdUsuarioResuelve");
+
+                    b.HasIndex("IdOrganizacion", "IdInvitacion", "Estado");
+
+                    b.ToTable("invitacion_inconsistencia", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_invitacion_inconsistencia_campo", "campo IN ('Nombre','Identificacion','Fecha','Horario','Ubicacion','Unidad','Responsable','Motivo')");
+
+                            t.HasCheckConstraint("ck_invitacion_inconsistencia_estado", "estado IN ('Pendiente','Resuelta')");
+
+                            t.HasCheckConstraint("ck_invitacion_inconsistencia_resuelta", "(estado = 'Pendiente' AND resuelta_en IS NULL) OR (estado = 'Resuelta' AND resuelta_en IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.MarcaOrganizacion", b =>
@@ -1301,6 +1614,92 @@ namespace Infrastructure.Data.Migrations
                     b.HasKey("IdOrganizacion");
 
                     b.ToTable("marca_organizacion", "public");
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.MarcaSede", b =>
+                {
+                    b.Property<int>("IdSede")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_sede");
+
+                    b.Property<DateTime>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("ColorPrimario")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color_primario");
+
+                    b.Property<string>("ColorSecundario")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color_secundario");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid?>("IdArchivoLogo")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id_archivo_logo");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int?>("IdUsuarioActualiza")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_actualiza");
+
+                    b.Property<string>("NombreComercial")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre_comercial");
+
+                    b.Property<string>("PiePagina")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("pie_pagina");
+
+                    b.Property<string>("RemitenteCorreo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("remitente_correo");
+
+                    b.Property<string>("RemitenteNombre")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("remitente_nombre");
+
+                    b.Property<string>("TerminologiaDestino")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("terminologia_destino");
+
+                    b.Property<string>("TextoBienvenida")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("texto_bienvenida");
+
+                    b.Property<string>("TextoInstrucciones")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("texto_instrucciones");
+
+                    b.HasKey("IdSede");
+
+                    b.HasIndex("IdArchivoLogo");
+
+                    b.HasIndex("IdOrganizacion", "IdSede")
+                        .IsUnique();
+
+                    b.ToTable("marca_sede", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_marca_sede_color_primario", "color_primario IS NULL OR color_primario ~ '^#[0-9A-Fa-f]{6}$'");
+
+                            t.HasCheckConstraint("ck_marca_sede_color_secundario", "color_secundario IS NULL OR color_secundario ~ '^#[0-9A-Fa-f]{6}$'");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.MembresiaOrganizacion", b =>
@@ -1797,6 +2196,11 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("intentos");
 
+                    b.Property<string>("RolDestinatario")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rol_destinatario");
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -1812,7 +2216,10 @@ namespace Infrastructure.Data.Migrations
 
                     b.HasIndex("IdOrganizacion", "IdAutorizacion", "CreadoEn");
 
-                    b.ToTable("notificacion_acceso", "public");
+                    b.ToTable("notificacion_acceso", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_notificacion_acceso_rol", "rol_destinatario IS NULL OR rol_destinatario IN ('Visitante','Responsable','Solicitante')");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.NotificacionDestinatario", b =>
@@ -2441,6 +2848,10 @@ namespace Infrastructure.Data.Migrations
                     b.Property<bool>("ExigeAnfitrion")
                         .HasColumnType("boolean")
                         .HasColumnName("exige_anfitrion");
+
+                    b.Property<bool>("ExigeInvitacion")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exige_invitacion");
 
                     b.Property<string>("FlujoAprobacion")
                         .IsRequired()
@@ -3089,12 +3500,20 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("nombre");
 
+                    b.Property<string>("NombreNormalizado")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("nombre_normalizado")
+                        .HasComputedColumnSql("upper(regexp_replace(btrim(nombre), '\\s+', ' ', 'g'))", true);
+
                     b.HasKey("IdTipoDispositivo");
 
                     b.HasIndex("IdOrganizacion", "IdTipoDispositivo")
                         .IsUnique();
 
-                    b.HasIndex("IdOrganizacion", "Nombre")
+                    b.HasIndex("IdOrganizacion", "NombreNormalizado")
                         .IsUnique();
 
                     b.ToTable("tipo_dispositivo", "public");
@@ -3751,6 +4170,12 @@ namespace Infrastructure.Data.Migrations
                         .HasPrincipalKey("IdOrganizacion", "IdAutorizacion")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ConecsIA.Domain.Entities.AutorizacionObjeto", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdAutorizacionObjetoAnterior")
+                        .HasPrincipalKey("IdOrganizacion", "IdAutorizacionObjeto")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ConecsIA.Domain.Entities.Dispositivo", null)
                         .WithMany()
                         .HasForeignKey("IdOrganizacion", "IdDispositivo")
@@ -3861,6 +4286,88 @@ namespace Infrastructure.Data.Migrations
                         .HasForeignKey("IdOrganizacion", "IdSede")
                         .HasPrincipalKey("IdOrganizacion", "IdSede")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionAcceso", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioCrea")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConecsIA.Domain.Entities.Autorizacion", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdAutorizacion")
+                        .HasPrincipalKey("IdOrganizacion", "IdAutorizacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionAccesoTransicion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioActor")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ConecsIA.Domain.Entities.InvitacionAcceso", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdInvitacion")
+                        .HasPrincipalKey("IdOrganizacion", "IdInvitacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionCorreccion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConecsIA.Domain.Entities.InvitacionAcceso", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdInvitacion")
+                        .HasPrincipalKey("IdOrganizacion", "IdInvitacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.InvitacionInconsistencia", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.InvitacionCorreccion", null)
+                        .WithMany()
+                        .HasForeignKey("IdCorreccion")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ConecsIA.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioResuelve")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ConecsIA.Domain.Entities.InvitacionAcceso", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdInvitacion")
+                        .HasPrincipalKey("IdOrganizacion", "IdInvitacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.MarcaSede", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Archivo", null)
+                        .WithMany()
+                        .HasForeignKey("IdArchivoLogo")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ConecsIA.Domain.Entities.Sede", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdSede")
+                        .HasPrincipalKey("IdOrganizacion", "IdSede")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.MembresiaPuntoAcceso", b =>

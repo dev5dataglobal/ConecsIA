@@ -38,6 +38,8 @@ export interface ObjetoAcceso {
   motivoDecision: string | null
   decididoPor: string | null
   decididoEn: string | null
+  /** Solicitud revocada que esta reenvía (desde aquí o desde el módulo Vehículos/Dispositivos). */
+  idAutorizacionObjetoAnterior?: number | null
   /** Entrada sin salida del vehículo o dispositivo (en cualquier registro de la organización). */
   dentro: boolean
   entradaEn: string | null
@@ -60,6 +62,25 @@ export interface MovimientoHistorial {
   motivo: string | null
   operador: string | null
   ocurridoEn: string
+  /** Zona horaria de la sede: la fecha se muestra en la hora local del lugar (historial). */
+  zonaHoraria?: string
+  /** Placas de los vehículos del registro de acceso (historial). */
+  vehiculos?: string[]
+}
+
+/** Datos del reporte PDF del historial (GET /api/accesos/historial/reporte): el servidor filtra, resuelve la marca y audita. */
+export interface ReporteHistorial {
+  organizacion: string
+  identificacion: string | null
+  contacto: string | null
+  piePagina: string | null
+  colorPrimario: string
+  logoDataUri: string | null
+  generadoEn: string
+  generadoPor: string | null
+  filtros: { etiqueta: string; valor: string }[]
+  registros: MovimientoHistorial[]
+  total: number
 }
 
 export interface RegistroAcceso {
@@ -102,7 +123,116 @@ export interface RegistroAcceso {
   historial: TransicionAcceso[] | null
   movimientos: MovimientoHistorial[] | null
   motivosIngreso: string[] | null
+  /** Invitación de preautorización (RF-12); null si la categoría no la exige. */
+  invitacion: InvitacionResumen | null
 }
+
+// ---------- Preautorizaciones e invitaciones (RF-12) ----------
+
+export type EstadoInvitacion =
+  | 'PendienteEnvio' | 'PendienteConfirmacion' | 'Aceptada' | 'Rechazada' | 'ConInconsistencias' | 'EnCorreccion' | 'Vencida' | 'Cancelada' | 'IngresoRegistrado'
+
+export const ESTADOS_INVITACION: { valor: EstadoInvitacion; texto: string }[] = [
+  { valor: 'PendienteEnvio', texto: 'Pendiente de envío' }, { valor: 'PendienteConfirmacion', texto: 'Pendiente de confirmación' },
+  { valor: 'Aceptada', texto: 'Aceptada' }, { valor: 'Rechazada', texto: 'Rechazada' }, { valor: 'ConInconsistencias', texto: 'Con inconsistencias' },
+  { valor: 'EnCorreccion', texto: 'En corrección' }, { valor: 'Vencida', texto: 'Vencida' }, { valor: 'Cancelada', texto: 'Cancelada' },
+  { valor: 'IngresoRegistrado', texto: 'Ingreso registrado' },
+]
+export const textoEstadoInvitacion = (e: string) => ESTADOS_INVITACION.find((x) => x.valor === e)?.texto ?? e
+
+export interface InvitacionResumen {
+  estado: EstadoInvitacion
+  estadoTexto: string
+  enviadaEn: string | null
+  envios: number
+  respondidaEn: string | null
+  inconsistenciasPendientes: number
+  motivoBloqueo: string | null
+}
+
+export type CampoInvitacion = 'Nombre' | 'Identificacion' | 'Fecha' | 'Horario' | 'Ubicacion' | 'Unidad' | 'Responsable' | 'Motivo'
+export interface DatoInvitacion { campo: CampoInvitacion; etiqueta: string; valor: string }
+
+export interface InconsistenciaInvitacion {
+  idInconsistencia: number
+  campo: CampoInvitacion
+  campoTexto: string
+  valorRegistrado: string | null
+  valorSugerido: string | null
+  comentario: string | null
+  estado: 'Pendiente' | 'Resuelta'
+  reportadaEn: string
+  resueltaEn: string | null
+  resueltaPor: string | null
+  idCorreccion: number | null
+}
+
+export interface CorreccionInvitacion {
+  idCorreccion: number
+  usuario: string | null
+  cambios: { campo: string; etiqueta: string; anterior: string | null; nuevo: string | null }[]
+  observacion: string | null
+  corregidaEn: string
+}
+
+export interface TransicionInvitacion { estadoAnterior: string | null; estadoNuevo: EstadoInvitacion; actorTipo: 'Usuario' | 'Visitante' | 'Sistema'; actor: string | null; observacion: string | null; ocurridoEn: string }
+
+export interface NotificacionInvitacion {
+  idNotificacionAcceso: number
+  tipo: string
+  estado: 'Pendiente' | 'Enviado' | 'Fallido'
+  destino: string | null
+  rolDestinatario: 'Visitante' | 'Responsable' | 'Solicitante' | null
+  intentos: number
+  ultimoError: string | null
+  creadoEn: string
+  enviadoEn: string | null
+}
+
+export interface InvitacionDetalle {
+  idAutorizacion: number
+  estado: EstadoInvitacion
+  estadoTexto: string
+  correoDestino: string | null
+  telefonoDestino: string | null
+  enviadaEn: string | null
+  envios: number
+  tokenExpiraEn: string | null
+  enlaceActivo: boolean
+  respuesta: 'Aceptada' | 'Rechazada' | 'Inconsistencia' | null
+  respondidaEn: string | null
+  motivoRechazo: string | null
+  motivoBloqueo: string | null
+  datos: DatoInvitacion[]
+  inconsistencias: InconsistenciaInvitacion[]
+  correcciones: CorreccionInvitacion[]
+  historial: TransicionInvitacion[]
+  notificaciones: NotificacionInvitacion[]
+  puedeReenviar: boolean
+  puedeCorregir: boolean
+  puedeIniciarCorreccion: boolean
+}
+
+/** Solo los campos enviados cambian (los omitidos se conservan). Nombre e identificación se corrigen en Personas. */
+export interface CorreccionInvitacionEntrada {
+  idSede?: number
+  idArea?: number
+  idMembresiaResponsable?: number
+  fechaInicio?: string
+  fechaFin?: string
+  horaInicio?: string
+  horaFin?: string
+  motivo?: string
+  observacion?: string | null
+}
+
+export const consultarInvitacion = (id: number) => apiFetch<InvitacionDetalle>(`/api/accesos/${id}/invitacion`)
+export const consultarResumenInvitaciones = () => apiFetch<{ porEstado: Record<EstadoInvitacion, number>; total: number }>('/api/accesos/invitaciones/resumen')
+export const reenviarInvitacion = (id: number) => apiFetch<InvitacionDetalle>(`/api/accesos/${id}/invitacion/reenviar`, { method: 'POST' })
+export const revisarInvitacion = (id: number, observacion: string | null) =>
+  apiFetch<InvitacionDetalle>(`/api/accesos/${id}/invitacion/revisar`, { method: 'POST', body: JSON.stringify({ observacion }) })
+export const corregirInvitacion = (id: number, cambios: CorreccionInvitacionEntrada) =>
+  apiFetch<InvitacionDetalle>(`/api/accesos/${id}/invitacion/correccion`, { method: 'PUT', body: JSON.stringify(cambios) })
 
 export interface Pagina<T> { registros: T[]; total: number; pagina: number; tamano: number }
 
@@ -135,6 +265,8 @@ export interface CategoriaAcceso {
   exigeMotivo: boolean
   permiteVehiculos: boolean
   permiteDispositivos: boolean
+  /** RF-12: el registro genera una invitación que el visitante debe aceptar antes de ingresar. */
+  exigeInvitacion: boolean
   orden: number
   activo: boolean
 }
@@ -217,7 +349,7 @@ export interface EventoBitacora {
   ocurridoEn: string
 }
 
-export interface FiltrosAcceso { buscar?: string; estado?: string; idCategoria?: string; idSede?: string; modalidad?: string; pagina?: number; tamano?: number }
+export interface FiltrosAcceso { buscar?: string; estado?: string; idCategoria?: string; idSede?: string; modalidad?: string; estadoInvitacion?: string; pagina?: number; tamano?: number }
 export interface FiltrosHistorial { buscar?: string; idPersona?: number; idAnfitrion?: string; idSede?: string; placa?: string; tipo?: string; resultado?: string; desde?: string; hasta?: string; pagina?: number }
 
 export type AccionRegistro = 'aprobar' | 'rechazar' | 'revocar' | 'cancelar'
@@ -230,6 +362,21 @@ export const consulta = (params: Record<string, string | number | undefined>) =>
 export const consultarAccesos = (filtros: FiltrosAcceso = {}) => apiFetch<Pagina<RegistroAcceso>>(`/api/accesos?${consulta({ ...filtros })}`)
 export const consultarAcceso = (id: number) => apiFetch<RegistroAcceso>(`/api/accesos/${id}`)
 export const consultarOpcionesAcceso = () => apiFetch<OpcionesAcceso>('/api/accesos/opciones')
+
+/**
+ * Registro de acceso activo de una persona («Gestionar acceso»): Pendiente o Aprobado sin vencer ni agotar, o con la persona
+ * dentro. `idAutorizacion` es el más relevante (null = no tiene: se abre la creación). Lo decide el servidor en el alcance del usuario.
+ */
+export interface AccesoPersona {
+  idPersona: number
+  persona: string
+  documentoPersona: string
+  personaActiva: boolean
+  idAutorizacion: number | null
+  activos: number[]
+  total: number
+}
+export const consultarAccesoPersona = (idPersona: number) => apiFetch<AccesoPersona>(`/api/accesos/persona/${idPersona}`)
 export const crearAcceso = (data: RegistroAccesoEntrada) => apiFetch<RegistroAcceso>('/api/accesos', json('POST', data))
 export const decidirAcceso = (id: number, accion: AccionRegistro, motivo: string | null, aprobarObjetos = false) =>
   apiFetch<RegistroAcceso>(`/api/accesos/${id}/${accion}`, json('POST', accion === 'aprobar' ? { motivo, aprobarObjetos } : { motivo }))
@@ -238,7 +385,9 @@ export const decidirObjeto = (id: number, idObjeto: number, accion: AccionObjeto
 export const consultarBitacora = (id: number) => apiFetch<EventoBitacora[]>(`/api/accesos/${id}/bitacora`)
 export const consultarPresencia = (idSede?: string) => apiFetch<Presencia[]>(`/api/accesos/presencia${idSede ? `?idSede=${idSede}` : ''}`)
 export const consultarHistorial = (filtros: FiltrosHistorial = {}) => apiFetch<Pagina<MovimientoHistorial>>(`/api/accesos/historial?${consulta({ ...filtros })}`)
-export const rutaExportarHistorial = (filtros: FiltrosHistorial = {}) => `/api/accesos/historial/exportar?${consulta({ ...filtros, pagina: undefined })}`
+/** Mismos filtros que el listado (sin paginación): el PDF representa exactamente lo filtrado en pantalla. */
+export const consultarReporteHistorial = (filtros: FiltrosHistorial = {}) =>
+  apiFetch<ReporteHistorial>(`/api/accesos/historial/reporte?${consulta({ ...filtros, pagina: undefined })}`)
 
 /**
  * Entrada (por registro) o salida (por permanencia). La clave de idempotencia la genera quien llama una vez por intento

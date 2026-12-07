@@ -2,26 +2,25 @@ import { useEffect, useId, type FormEvent, type ReactNode } from 'react'
 import { ApiError } from '../../shared/api/problemDetails'
 import { Icono, type NombreIcono } from '../../shared/ui/Icono'
 import { Selector } from '../../shared/ui/Selector'
-import { mensajeError } from './utilidades'
+import { iniciales, mensajeError } from './utilidades'
 
 /** Piezas compartidas por las secciones de administración (mismo lenguaje visual del dashboard). */
 
-/** Icono del banner por sección de migas (solo presentación); `icono` lo sobrescribe. */
+/** Icono del banner según la sección de las migas (solo presentación); `icono` lo sobrescribe. */
 const ICONO_POR_MIGAS: Record<string, NombreIcono> = { Operación: 'accesos', Administración: 'administracion', Reportes: 'reportes' }
 
 /**
- * Banner de módulo: migas, icono, título, descripción y acciones. Las pestañas (`children`) se pintan
- * justo debajo del banner, sobre fondo claro, para que el banner quede igual en todos los módulos.
+ * Banner de página (noche violeta, igual que el dashboard): tile de icono, migas, título, descripción
+ * y acciones. Las pestañas (`children`) se pintan justo debajo, sobre fondo claro.
  */
 export function Cabecera({ titulo, descripcion, accion, children, migas = 'Administración', icono }: { titulo: string; descripcion: string; accion?: ReactNode; children?: ReactNode; migas?: string; icono?: NombreIcono }) {
   return (
     <>
       <header className="ad-hero">
-        <div className="ad-hero-fondo" aria-hidden="true" />
         <div className="ad-hero-fila">
           <div className="ad-hero-titulo">
             <span className="ad-hero-icono" aria-hidden="true"><Icono nombre={icono ?? ICONO_POR_MIGAS[migas] ?? 'dashboard'} /></span>
-            <div>
+            <div className="ad-hero-texto">
               <nav className="ad-migas" aria-label="Ruta de navegación">
                 Inicio <Icono nombre="derecha" /> {migas}
               </nav>
@@ -37,13 +36,82 @@ export function Cabecera({ titulo, descripcion, accion, children, migas = 'Admin
   )
 }
 
-/** Página de una sección: banner + pestañas + tarjeta de contenido. */
-export function Marco({ titulo, descripcion, accion, pestanas, children, migas, icono }: { titulo: string; descripcion: string; accion?: ReactNode; pestanas: ReactNode; children: ReactNode; migas?: string; icono?: NombreIcono }) {
+/**
+ * Página de una sección: banner + pestañas + (indicadores) + tarjeta de contenido.
+ * `resumen` recibe una fila de `Indicador` que se pinta entre las pestañas y la tarjeta.
+ */
+export function Marco({ titulo, descripcion, accion, pestanas, children, migas, icono, resumen }: { titulo: string; descripcion: string; accion?: ReactNode; pestanas: ReactNode; children: ReactNode; migas?: string; icono?: NombreIcono; resumen?: ReactNode }) {
   return (
     <div className="ad">
       <Cabecera titulo={titulo} descripcion={descripcion} accion={accion} migas={migas} icono={icono}>{pestanas}</Cabecera>
+      {resumen && <div className="ad-kpis" role="group" aria-label={`Resumen de ${titulo.toLowerCase()}`}>{resumen}</div>}
       <section id="ad-panel" className="ad-tarjeta" aria-label={titulo}>{children}</section>
     </div>
+  )
+}
+
+/**
+ * Indicador (tarjeta KPI). Solo muestra cifras reales que entrega la API; mientras carga muestra «—».
+ * Con `onClick` se vuelve un botón (p. ej. aplicar un filtro) y `activo` marca la selección.
+ */
+export function Indicador({ icono, valor, etiqueta, tono = 'morado', onClick, activo }: {
+  icono: NombreIcono
+  valor: ReactNode
+  etiqueta: string
+  tono?: 'morado' | 'lima' | 'lila' | 'noche'
+  onClick?: () => void
+  activo?: boolean
+}) {
+  const contenido = (
+    <>
+      <span className="ad-kpi-icono" aria-hidden="true"><Icono nombre={icono} /></span>
+      <span className="ad-kpi-texto">
+        <span>{etiqueta}</span>
+        <strong>{valor ?? '—'}</strong>
+      </span>
+    </>
+  )
+  return onClick
+    ? <button type="button" className="ad-kpi" data-tono={tono} aria-pressed={activo ?? undefined} onClick={onClick}>{contenido}</button>
+    : <div className="ad-kpi" data-tono={tono}>{contenido}</div>
+}
+
+/** Paginación: total, página actual y navegación. Conserva los botones «Anterior» y «Siguiente». */
+export function Paginacion({ total, pagina, paginas, unidad, onCambiar, etiqueta }: {
+  total: number
+  pagina: number
+  paginas: number
+  /** Singular y plural, p. ej. ['registro', 'registros']. */
+  unidad: [string, string]
+  onCambiar: (pagina: number) => void
+  etiqueta: string
+}) {
+  // Ventana de hasta 5 números alrededor de la página actual.
+  const inicio = Math.max(1, Math.min(pagina - 2, paginas - 4))
+  const numeros = Array.from({ length: Math.min(5, paginas) }, (_, i) => inicio + i)
+  return (
+    <nav className="ad-paginacion" aria-label={etiqueta}>
+      <span>{total} {total === 1 ? unidad[0] : unidad[1]} · Página {pagina} de {paginas}</span>
+      <button type="button" className="ad-pag-boton" disabled={pagina <= 1} onClick={() => onCambiar(pagina - 1)}>Anterior</button>
+      {numeros.map((n) => (
+        <button key={n} type="button" className="ad-pag-numero" aria-current={n === pagina ? 'page' : undefined}
+          aria-label={`Página ${n}`} onClick={() => n !== pagina && onCambiar(n)}>{n}</button>
+      ))}
+      <button type="button" className="ad-pag-boton" disabled={pagina >= paginas} onClick={() => onCambiar(pagina + 1)}>Siguiente</button>
+    </nav>
+  )
+}
+
+/** Celda de persona con avatar de iniciales, nombre y dato secundario. */
+export function CeldaPersona({ nombre, detalle }: { nombre: string; detalle?: ReactNode }) {
+  return (
+    <span className="ad-persona">
+      <span className="ad-avatar" aria-hidden="true">{iniciales(nombre)}</span>
+      <span>
+        <strong>{nombre}</strong>
+        {detalle && <small>{detalle}</small>}
+      </span>
+    </span>
   )
 }
 
@@ -72,7 +140,7 @@ export function EstadoConsulta({ loading, error, empty, vacio }: { loading: bool
 export function Estado({ tipo, texto }: { tipo: 'vacio' | 'error' | 'permiso'; texto: string }) {
   return (
     <div className="ad-estado" data-tipo={tipo} role={tipo === 'vacio' ? undefined : 'alert'}>
-      <span><Icono nombre={tipo === 'vacio' ? 'vacio' : tipo === 'permiso' ? 'autorizaciones' : 'alertas'} /></span>
+      <Icono nombre={tipo === 'vacio' ? 'vacio' : tipo === 'permiso' ? 'autorizaciones' : 'alertas'} className="ad-estado-icono" />
       <p>{texto}</p>
     </div>
   )
@@ -86,7 +154,7 @@ function useEscape(onClose: () => void) {
   }, [onClose])
 }
 
-/** Formulario modal. `ancho`: 'normal' | 'amplio' (formularios de varias columnas) | 'matriz'. */
+/** Formulario modal con tile de icono en la cabecera. `ancho`: 'normal' | 'amplio' (formularios de varias columnas) | 'matriz'. */
 export function Dialogo({ titulo, eyebrow, icono, ancho = 'normal', onClose, onSubmit, children, pie }: {
   titulo: string
   eyebrow: string
@@ -193,8 +261,8 @@ export function Buscador({ valor, onChange, placeholder, etiqueta }: { valor: st
   )
 }
 
-export function Filtro({ etiqueta, valor, onChange, opciones }: { etiqueta: string; valor: string; onChange: (valor: string) => void; opciones: { valor: string; texto: string }[] }) {
-  return <Selector className="ad-select-corto" etiqueta={etiqueta} valor={valor} onChange={onChange} opciones={opciones} />
+export function Filtro({ etiqueta, valor, onChange, opciones, icono }: { etiqueta: string; valor: string; onChange: (valor: string) => void; opciones: { valor: string; texto: string }[]; icono?: NombreIcono }) {
+  return <Selector className="ad-select-corto" etiqueta={etiqueta} valor={valor} onChange={onChange} opciones={opciones} icono={icono ? <Icono nombre={icono} /> : undefined} />
 }
 
 /**
@@ -204,7 +272,7 @@ export function Filtro({ etiqueta, valor, onChange, opciones }: { etiqueta: stri
 export function BotonIcono({ etiqueta, icono, onClick, peligro, tono }: { etiqueta: string; icono: NombreIcono; onClick: () => void; peligro?: boolean; tono?: 'editar' | 'peligro' | 'exito' }) {
   const efectivo = tono ?? (peligro ? 'peligro' : icono === 'check' ? 'exito' : 'editar')
   return (
-    <button type="button" className="ad-accion" data-tono={efectivo} data-peligro={efectivo === 'peligro' || undefined} onClick={onClick} aria-label={etiqueta} title={etiqueta}>
+    <button type="button" className="ad-accion" data-tono={efectivo} data-icono={icono} data-peligro={efectivo === 'peligro' || undefined} onClick={onClick} aria-label={etiqueta} title={etiqueta}>
       <Icono nombre={icono} />
     </button>
   )

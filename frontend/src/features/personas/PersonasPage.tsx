@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/problemDetails'
 import { Icono } from '../../shared/ui/Icono'
 import { Selector } from '../../shared/ui/Selector'
@@ -13,6 +12,7 @@ import { ESTADOS, iniciales, mensajeError, useAviso, useDiferido, useUrlObjeto }
 import '../administracion/administracion.css'
 import './personas.css'
 import { DispositivosPersona } from './DispositivosPersona'
+import { GestionarAccesoPersona } from '../control-accesos/GestionarAccesoPersona'
 import {
   agregarTelefono, agregarVehiculo, buscarPorDocumento, cambiarEstadoPersona, cambiarEstadoTelefono, cambiarEstadoTipoPersona, cambiarEstadoVehiculo, cargarFoto,
   consultarCatalogosPersona, consultarPersona, consultarPersonas, consultarTiposPersona, crearPersona, crearTipoPersona, descargarFoto,
@@ -27,6 +27,10 @@ const CLAVE = 'personas'
 
 type Pestana = 'personas' | 'tipos'
 
+/**
+ * Personas (ítem propio de Gestión, ADR-036): única administración de personas de la plataforma, con el listado, el
+ * catálogo de tipos de persona y «Gestionar acceso» sin salir de la pantalla.
+ */
 export function PersonasPage() {
   const [pestana, setPestana] = useState<Pestana>('personas')
   const pestanas = (
@@ -53,6 +57,7 @@ function ListaPersonas({ pestanas }: { pestanas: ReactNode }) {
   const [formulario, setFormulario] = useState<PersonaLista | 'nueva' | null>(null)
   const [detalle, setDetalle] = useState<number | null>(null)
   const [confirmar, setConfirmar] = useState<PersonaLista | null>(null)
+  const [gestionando, setGestionando] = useState<number | null>(null)
   const { avisar, aviso } = useAviso()
   const queryClient = useQueryClient()
   const texto = useDiferido(buscar)
@@ -72,14 +77,15 @@ function ListaPersonas({ pestanas }: { pestanas: ReactNode }) {
       avisar(p.activo ? 'Persona activada.' : 'Persona inactivada. Su historial se conserva.')
     },
   })
-  const gestionarAcceso = useGestionarAcceso()
+  const puedeGestionar = usePuedeGestionarAcceso()
   const filtrando = Boolean(buscar || estado || tipo || permiso)
 
   return (
     <Marco
       titulo="Personas"
-      migas="Operación"
-      descripcion="Registro de personas de la organización activa: identificación, contacto, teléfonos y vehículos."
+      migas="Gestión"
+      icono="personas"
+      descripcion="Personas de la organización activa: identificación, contacto, teléfonos, vehículos y su acceso. Al registrar se busca por documento: si la persona existe, se reutiliza."
       pestanas={pestanas}
       accion={acciones.anadir && <BotonNuevo texto="Nueva persona" onClick={() => setFormulario('nueva')} />}
     >
@@ -130,8 +136,8 @@ function ListaPersonas({ pestanas }: { pestanas: ReactNode }) {
                   <td>{p.telefonoPrincipal ?? <span className="ad-tenue">—</span>}</td>
                   <td><Estatus activo={p.activo} /></td>
                   <td className="ad-acciones">
-                    {gestionarAcceso.puede && p.activo && (
-                      <button type="button" className="ad-boton-sec pe-gestionar" onClick={() => gestionarAcceso.ir(p.idPersona)}
+                    {puedeGestionar && p.activo && (
+                      <button type="button" className="ad-boton-sec pe-gestionar" onClick={() => setGestionando(p.idPersona)}
                         aria-label={`Gestionar acceso de ${p.nombres} ${p.apellidos}`}>
                         <Icono nombre="accesos" /> Gestionar acceso
                       </button>
@@ -161,7 +167,17 @@ function ListaPersonas({ pestanas }: { pestanas: ReactNode }) {
           onGuardado={(id, mensaje) => { setFormulario(null); avisar(mensaje); if (id) setDetalle(id) }}
         />
       )}
-      {detalle !== null && <PersonaDetalleDialogo idPersona={detalle} catalogos={catalogos.data} onClose={() => setDetalle(null)} onEditar={(p) => { setDetalle(null); setFormulario(p) }} />}
+      {detalle !== null && (
+        <PersonaDetalleDialogo idPersona={detalle} catalogos={catalogos.data} onClose={() => setDetalle(null)} onEditar={(p) => { setDetalle(null); setFormulario(p) }}
+          onGestionarAcceso={(id) => { setDetalle(null); setGestionando(id) }} />
+      )}
+      {gestionando !== null && (
+        <GestionarAccesoPersona key={gestionando} idPersona={gestionando} avisar={avisar} onCerrar={() => {
+          setGestionando(null)
+          // El tipo de permiso (recurrente/extemporáneo) depende de los accesos: se vuelve a consultar al cerrar.
+          void queryClient.invalidateQueries({ queryKey: [CLAVE] })
+        }} />
+      )}
       {confirmar && (
         <Confirmar
           titulo={confirmar.activo ? '¿Inactivar persona?' : '¿Activar persona?'}
@@ -192,7 +208,7 @@ function Foto({ persona, grande }: { persona: { idPersona: number; tieneFoto: bo
   const clase = grande ? 'ad-avatar pe-foto ad-logo-grande' : 'ad-avatar pe-foto'
   return url
     ? <img className={clase} src={url} alt={`Foto de ${persona.nombres} ${persona.apellidos}`} />
-    : <span className={grande ? 'ad-avatar ad-logo-grande' : 'ad-avatar'} aria-hidden="true">{iniciales(`${persona.nombres} ${persona.apellidos}`)}</span>
+    : <span className={grande ? 'ad-avatar pe-iniciales ad-logo-grande' : 'ad-avatar pe-iniciales'} aria-hidden="true">{iniciales(`${persona.nombres} ${persona.apellidos}`)}</span>
 }
 
 // ---------- Formulario de persona ----------
@@ -234,13 +250,12 @@ export function PermisoAcceso({ persona, detalle = false }: { persona: Pick<Pers
 const personaVacia = (): PersonaEntrada => ({ idTipoPersona: 0, idTipoDocumento: 0, numeroDocumento: '', nombres: '', apellidos: '', correo: '', empresaProcedencia: null, observacion: null })
 
 /**
- * «Gestionar acceso»: lleva a Control de accesos con la persona identificada para solicitar su autorización sin volver
- * a registrarla. Solo se ofrece si el perfil puede solicitar (Control de accesos · Añadir); el servidor lo vuelve a exigir.
+ * «Gestionar acceso» se abre aquí mismo (GestionarAccesoPersona): el servidor dice si la persona ya tiene un registro de acceso
+ * activo y, si lo tiene, se carga su detalle en lugar de crear otro; si no, el formulario de creación (Control de accesos ·
+ * Añadir). Se ofrece a quien puede consultar el control de accesos; el servidor vuelve a exigir cada permiso.
  */
-export function useGestionarAcceso() {
-  const navigate = useNavigate()
-  const control = useAcciones('control_accesos')
-  return { puede: control.anadir, ir: (idPersona: number) => navigate(`/control-accesos?persona=${idPersona}`) }
+function usePuedeGestionarAcceso() {
+  return useAcciones('control_accesos').consultar
 }
 
 export function PersonaFormulario({ persona, catalogos, onClose, onGuardado, onVerExistente }: {
@@ -392,14 +407,15 @@ export function PersonaFormulario({ persona, catalogos, onClose, onGuardado, onV
 
 // ---------- Detalle: teléfonos y vehículos ----------
 
-function PersonaDetalleDialogo({ idPersona, catalogos, onClose, onEditar }: {
+function PersonaDetalleDialogo({ idPersona, catalogos, onClose, onEditar, onGestionarAcceso }: {
   idPersona: number
   catalogos: CatalogosPersona | undefined
   onClose: () => void
   onEditar: (persona: PersonaLista) => void
+  onGestionarAcceso: (idPersona: number) => void
 }) {
   const acciones = useAcciones('personas')
-  const gestionarAcceso = useGestionarAcceso()
+  const puedeGestionar = usePuedeGestionarAcceso()
   const vehiculos = useAcciones('vehiculos')
   const dispositivos = useAcciones('dispositivos')
   const detalle = useQuery({ queryKey: ['persona', idPersona], queryFn: () => consultarPersona(idPersona) })
@@ -412,13 +428,13 @@ function PersonaDetalleDialogo({ idPersona, catalogos, onClose, onEditar }: {
         <>
           <button type="button" className="ad-boton-sec" onClick={onClose}>Cerrar</button>
           {p && dispositivos.consultar && (
-            <button type="button" className="ad-boton-sec dt-boton-verde"
+            <button type="button" className="ad-boton-sec"
               onClick={() => document.getElementById(`dispositivos-persona-${idPersona}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
               <Icono nombre="dispositivos" /> Dispositivos
             </button>
           )}
-          {p && gestionarAcceso.puede && p.activo && (
-            <button type="button" className="ad-boton-sec pe-boton-gestionar" onClick={() => gestionarAcceso.ir(p.idPersona)}><Icono nombre="accesos" /> Gestionar acceso</button>
+          {p && puedeGestionar && p.activo && (
+            <button type="button" className="ad-boton-sec pe-boton-gestionar" onClick={() => onGestionarAcceso(p.idPersona)}><Icono nombre="accesos" /> Gestionar acceso</button>
           )}
           {p && acciones.editar && <button type="button" className="ad-boton pe-boton-editar" onClick={() => onEditar({ ...p, telefonoPrincipal: null })}>Editar datos</button>}
         </>
@@ -429,14 +445,14 @@ function PersonaDetalleDialogo({ idPersona, catalogos, onClose, onEditar }: {
           <dl className="dt-franja">
             <div className="dt-titulo">
               <Foto persona={p} grande />
-              <div><strong>{nombre}</strong><small>{p.tipoDocumento} {p.numeroDocumento}</small></div>
+              <div><strong>{nombre}</strong><small>{p.tipoDocumento} <span className="ui-sello">{p.numeroDocumento}</span></small></div>
             </div>
             <div><dt>Estado</dt><dd><Estatus activo={p.activo} /></dd></div>
             <div><dt>Permiso de acceso</dt><dd><PermisoAcceso persona={p} /></dd></div>
           </dl>
           <div className="dt-bloques">
             <section className="dt-bloque" aria-label="Datos personales">
-              <h3>Datos personales</h3>
+              <h3><Icono nombre="perfil" className="dt-icono" />Datos personales</h3>
               <dl>
                 <div><dt>Tipo de persona</dt><dd>{p.tipoPersona ?? '—'}</dd></div>
                 <div><dt>Correo</dt><dd>{p.correo ?? '—'}</dd></div>
@@ -444,16 +460,16 @@ function PersonaDetalleDialogo({ idPersona, catalogos, onClose, onEditar }: {
               </dl>
             </section>
             <section className="dt-bloque" aria-label="Acceso y registro">
-              <h3>Acceso y registro</h3>
+              <h3><Icono nombre="autorizaciones" className="dt-icono" />Acceso y registro</h3>
               <dl>
                 <div><dt>Tipo de permiso de acceso</dt><dd><PermisoAcceso persona={p} detalle /></dd></div>
-                <div><dt>Registrado por</dt><dd>{p.registradoPor ?? '—'}<small>{new Date(p.creadoEn).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</small></dd></div>
+                <div><dt>Registrado por</dt><dd>{p.registradoPor ?? '—'}<small className="ui-sello">{new Date(p.creadoEn).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</small></dd></div>
               </dl>
             </section>
           </div>
           {p.observacion && (
             <section className="dt-bloque" aria-label="Observación">
-              <h3>Observación</h3>
+              <h3><Icono nombre="mensaje" className="dt-icono" />Observación</h3>
               <p className="dt-nota">{p.observacion}</p>
             </section>
           )}
@@ -570,7 +586,7 @@ function TelefonosPersona({ idPersona, nombre, telefonos, tipos, editable }: { i
 
 const vehiculoVacio = (): VehiculoEntrada => ({ placa: '', tipo: 'Automóvil', marca: null, modelo: null, color: null, relacion: 'Responsable' })
 
-function VehiculosPersona({ idPersona, nombre, vehiculos, catalogos, puedeAnadir, puedeEditar }: {
+export function VehiculosPersona({ idPersona, nombre, vehiculos, catalogos, puedeAnadir, puedeEditar }: {
   idPersona: number; nombre: string; vehiculos: VehiculoPersona[]; catalogos: CatalogosPersona | undefined; puedeAnadir: boolean; puedeEditar: boolean
 }) {
   const queryClient = useQueryClient()
@@ -683,7 +699,7 @@ function TiposPersonaSeccion({ pestanas }: { pestanas: ReactNode }) {
   })
 
   return (
-    <Marco titulo="Tipos de persona" migas="Operación" descripcion="Clasificación de personas de tu organización. Inactivar un tipo no cambia a quienes ya lo tienen."
+    <Marco titulo="Tipos de persona" migas="Gestión · Personas" icono="personas" descripcion="Clasificación de personas de tu organización. Inactivar un tipo no cambia a quienes ya lo tienen."
       pestanas={pestanas} accion={acciones.anadir && <BotonNuevo texto="Nuevo tipo" onClick={() => setFormulario('nuevo')} />}>
       {!acciones.consultar ? <Estado tipo="permiso" texto="Tu perfil no tiene permiso para consultar tipos de persona." />
         : <EstadoConsulta loading={tipos.isLoading} error={tipos.error} empty={!tipos.data?.length} vacio="No hay tipos de persona configurados." />}

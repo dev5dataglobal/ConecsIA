@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<title>{{ asunto | html.escape }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:12px;overflow:hidden;">
+    <tr><td align="center" style="background-color:{{ color_primario }};padding:24px 16px;">
+      {{ if tiene_logo }}<img src="cid:logo" alt="{{ organizacion | html.escape }}" height="56" style="display:block;max-height:56px;width:auto;border:0;margin:0 auto 8px;">{{ end }}
+      <div style="font-size:20px;font-weight:bold;color:#ffffff;">{{ organizacion | html.escape }}</div>
+    </td></tr>
+    <tr><td style="padding:24px 24px 8px;">
+      <h1 style="margin:0 0 8px;font-size:22px;line-height:28px;color:{{ color_secundario }};">{{ titulo | html.escape }}</h1>
+      <p style="margin:0;font-size:15px;line-height:22px;">{{ mensaje | html.escape }}</p>
+    </td></tr>
+    {{ if filas.size > 0 }}<tr><td style="padding:8px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:8px;font-size:14px;line-height:20px;">
+        {{ for f in filas }}<tr><td style="padding:10px 14px;color:#64748b;width:38%;{{ if !for.first }}border-top:1px solid #e2e8f0;{{ end }}">{{ f.etiqueta | html.escape }}</td><td style="padding:10px 14px;{{ if !for.first }}border-top:1px solid #e2e8f0;{{ end }}"><strong>{{ f.valor | html.escape }}</strong></td></tr>
+        {{ end }}
+      </table>
+    </td></tr>{{ end }}
+    {{ if detalle_titulo }}<tr><td style="padding:8px 24px;">
+      <p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#334155;">{{ detalle_titulo | html.escape }}</p>
+      <ul style="margin:0;padding-left:18px;font-size:13px;line-height:19px;color:#334155;">{{ for d in detalle }}<li>{{ d | html.escape }}</li>{{ end }}</ul>
+    </td></tr>{{ end }}
+    {{ if enlace }}<tr><td align="center" style="padding:16px 24px 8px;">
+      <a href="{{ enlace | html.escape }}" style="display:inline-block;background-color:{{ color_primario }};color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 24px;border-radius:8px;">{{ boton | html.escape }}</a>
+    </td></tr>{{ end }}
+    {{ if nota }}<tr><td style="padding:8px 24px 16px;">
+      <p style="margin:0;font-size:13px;line-height:19px;color:#334155;">{{ nota | html.escape }}</p>
+    </td></tr>{{ end }}
+    <tr><td style="padding:16px 24px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:12px;line-height:18px;color:#64748b;">{{ pie | html.escape }}</p>
+      {{ if contacto }}<p style="margin:6px 0 0;font-size:12px;line-height:18px;color:#64748b;">{{ contacto | html.escape }}</p>{{ end }}
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

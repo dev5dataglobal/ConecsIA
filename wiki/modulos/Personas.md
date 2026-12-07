@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
 relacionados: [HU-019, HU-020, HU-021, HU-022, HU-047, HU-049, ADR-026, RF-07, RF-08, RN-01, RN-08, CA-01, CA-03, CA-04, CA-15, D-09, D-13, D-14, D-17, ADR-004, ADR-013, ADR-024]
-actualizado: 2026-10-29
+actualizado: 2026-12-02
 tags: [conecsia, modulo, f1, personas]
 ---
 
@@ -112,3 +112,15 @@ Todas las FKs con `ON DELETE RESTRICT`. La migración no altera ni borra datos: 
 - API: `PersonaListaDto`/`PersonaDetalleDto` agregan `tipoPermiso` y `accesosRecurrentes` (autorización, modalidad, sede, fechas); `GET /api/personas?tipoPermiso=Recurrente|Extemporaneo`.
 - UI: columna y filtro «Permiso», detalle con las autorizaciones que lo sustentan, nota de solo lectura en crear/editar (editar los datos no lo cambia; se gestiona con «Gestionar acceso» en [[Control de accesos]]).
 - Sin migración ni auditoría propia: el cambio de tipo es consecuencia de aprobar, revocar o vencer una autorización, que ya se auditan.
+
+## Ajustes 2026-12-02 (Implementado)
+- **«Gestionar acceso»** abre el registro de acceso activo de la persona si existe, o la creación si no (ver [[Control de accesos]], D-67). Ya no crea registros duplicados desde este flujo.
+- **Tipo de dispositivo con autocompletado** (`shared/ui/Autocompletar.tsx`): se escribe para buscar (sin tildes ni mayúsculas) y, si no existe, «Crear nuevo tipo de dispositivo: «X»» lo crea sin salir del formulario y lo deja seleccionado. El servidor no admite dos tipos con el mismo nombre sin importar mayúsculas ni espacios (columna generada `nombre_normalizado`, índice único por organización) y, ante un duplicado, responde 409 con el tipo existente, que el formulario selecciona (D-69).
+
+## Ubicación: ítem propio en Gestión (2026-12-03, Implementado — [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]])
+- Personas vuelve a tener ítem propio en el menú (grupo Gestión), ruta `/personas`; `/registro/personas` redirige. Pestañas internas: Personas y Tipos de persona. «Gestionar acceso» sigue abriéndose en la misma pantalla.
+
+## Ubicación: Registro › Personas (2026-12-02, Obsoleto — reemplazado por ADR-036)
+- La pantalla se movió a la sección **Personas** del módulo [[Registro]] (`/registro/personas`); `/personas` redirige. Sin cambios en endpoints, reglas ni datos: sigue el módulo `personas` con sus acciones.
+- «Listado» y «Tipos de persona» son vistas internas (control segmentado) bajo las pestañas del módulo.
+- «Gestionar acceso» ya no navega a Control de accesos: abre el registro activo o la creación en la misma pantalla (componente compartido con `/control-accesos?persona=ID`).

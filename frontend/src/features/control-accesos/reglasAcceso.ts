@@ -16,12 +16,18 @@ export function validarRegistroAcceso(idPersona: number, d: DatosAcceso, categor
   if (!d.idArea) e.area = 'Selecciona el destino.'
   if (!d.idMembresiaResponsable) e.anfitrion = 'Selecciona el anfitrión o responsable.'
   if ((categoria?.exigeMotivo ?? true) && !d.motivo?.trim()) e.motivo = 'Indica el motivo del ingreso.'
+  // RF-12: con invitación el motivo y el horario de la visita son obligatorios (el servidor también lo exige).
+  if (categoria?.exigeInvitacion) {
+    if (!d.motivo?.trim()) e.motivo = 'Indica el motivo de la visita.'
+    if ((d.modalidad === 'Unica' || d.modalidad === 'Diaria') && (!d.horaInicio || !d.horaFin)) e.horas = 'Indica la hora de inicio y de finalización de la visita.'
+  }
   if (d.modalidad === 'Permanente' && !permitePermanente) e.modalidad = 'La política de la organización no permite accesos permanentes.'
   if (!d.fechaInicio) e.fechaInicio = 'Indica la fecha de inicio.'
   switch (d.modalidad) {
     case 'Unica':
     case 'Diaria':
       if (d.fechaInicio && d.fechaInicio < hoy) e.fechaInicio = 'El día no puede ser anterior a hoy.'
+      if (e.horas) break
       if (Boolean(d.horaInicio) !== Boolean(d.horaFin)) e.horas = 'Indica ambas horas de la franja o ninguna.'
       else if (d.horaInicio && d.horaFin && d.horaFin <= d.horaInicio) e.horas = 'La hora de fin debe ser posterior a la de inicio.'
       break

@@ -72,7 +72,7 @@ export function OrganizacionesSeccion({ pestanas }: SeccionProps) {
   return (
     <Marco
       titulo="Organizaciones"
-      descripcion={plataforma ? 'Organizaciones clientes de la plataforma.' : 'Datos de tu organización.'}
+      descripcion={plataforma ? 'Organizaciones clientes de la plataforma' : 'Datos de tu organización'}
       pestanas={pestanas}
       accion={acciones.anadir && plataforma && <BotonNuevo texto="Nueva organización" onClick={() => setFormulario('nueva')} />}
     >

@@ -1,0 +1,16 @@
+{{ titulo }}
+
+{{ mensaje }}
+
+{{ for f in filas }}{{ f.etiqueta }}: {{ f.valor }}
+{{ end }}
+{{ if detalle_titulo }}{{ detalle_titulo }}:
+{{ for d in detalle }}- {{ d }}
+{{ end }}
+{{ end }}{{ if enlace }}{{ boton }}: {{ enlace }}
+
+{{ end }}{{ if nota }}{{ nota }}
+
+{{ end }}{{ pie }}
+{{ if contacto }}{{ contacto }}
+{{ end }}

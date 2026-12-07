@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Icono, type NombreIcono } from '../../shared/ui/Icono'
 import { Selector } from '../../shared/ui/Selector'
 import { Campo, Dialogo, EstadoConsulta } from '../administracion/componentes'
 import { mensajeError } from '../administracion/utilidades'
@@ -10,6 +11,7 @@ import {
   type AccionObjeto, type AccionRegistro, type EstadoAcceso, type ObjetoAcceso, type OpcionesAcceso, type RegistroAcceso, type VigenciaAcceso,
 } from './apiControlAccesos'
 import { condiciones, enSede, instante, motivosError, TEXTO_ESTADO, TEXTO_VIGENCIA } from './formato'
+import { EstadoInvitacionEtiqueta, InvitacionAcceso } from './InvitacionAcceso'
 
 export function EstadoAccesoEtiqueta({ estado, vigencia }: { estado: EstadoAcceso; vigencia?: VigenciaAcceso }) {
   const extra = vigencia ? TEXTO_VIGENCIA[vigencia] : ''
@@ -19,6 +21,11 @@ export function EstadoAccesoEtiqueta({ estado, vigencia }: { estado: EstadoAcces
       {extra && <span className="au-vigencia" data-vigencia={vigencia}>{extra}</span>}
     </span>
   )
+}
+
+/** Ícono de bloque del detalle en una baldosa violeta tenue (decorativo, aria-hidden). */
+function IconoBloque({ nombre }: { nombre: NombreIcono }) {
+  return <Icono nombre={nombre} className="dt-icono" />
 }
 
 const ACCIONES: Record<AccionRegistro, { titulo: string; boton: string; exitoso: string; motivo: string | null; peligro: boolean }> = {
@@ -33,6 +40,9 @@ const TEXTO_EVENTO: Record<string, string> = {
   Cancelar: 'Cancelado', CambiarHorario: 'Horario modificado', Solicitar: 'Objeto solicitado', RegistrarEntrada: 'Entrada', RegistrarSalida: 'Salida',
   IngresoFueraDeHorario: 'Ingreso fuera de horario (alerta)', Migrar: 'Migrado desde Visitas', Registrar: 'Visita registrada (módulo anterior)',
   RegistrarEntradaObjeto: 'Entrada del objeto', RegistrarSalidaObjeto: 'Salida del objeto',
+  CrearInvitacion: 'Invitación registrada', ReenviarInvitacion: 'Invitación reenviada', RevisarInvitacion: 'Invitación en corrección',
+  CorregirInvitacion: 'Invitación corregida', AceptarInvitacion: 'El visitante aceptó la invitación', RechazarInvitacion: 'El visitante rechazó la invitación',
+  ReportarInconsistencia: 'El visitante reportó datos incorrectos', VencerInvitacion: 'Invitación vencida',
 }
 
 /**
@@ -79,6 +89,11 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
     return autorizaciones.editar && pendientes.length > 0 && pendientes.every(acceso)
   }
   const pendientesObjetos = (a?.objetos ?? []).filter((o) => o.estado === 'Pendiente')
+  // Solo visual: la entrada confirmada más reciente se resalta en lima mientras la persona sigue dentro.
+  const entradaVigente = a?.dentro
+    ? [...(a.movimientos ?? [])].filter((m) => m.tipoMovimiento === 'Entrada' && m.resultado !== 'Denegado')
+      .sort((x, y) => y.ocurridoEn.localeCompare(x.ocurridoEn))[0]?.idMovimiento
+    : undefined
 
   function confirmar() {
     if (!accion) return
@@ -110,32 +125,32 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
       {a && (
         <>
           <dl className="dt-franja">
-            <div><dt>Estado</dt><dd><EstadoAccesoEtiqueta estado={a.estado} vigencia={a.vigencia} />{a.dentro && <span className="au-vigencia" data-vigencia="Vigente">Dentro</span>}</dd></div>
+            <div><dt>Estado</dt><dd><EstadoAccesoEtiqueta estado={a.estado} vigencia={a.vigencia} />{a.dentro && <span className="au-vigencia ca-dentro" data-vigencia="Vigente">Dentro</span>}{a.invitacion && <EstadoInvitacionEtiqueta estado={a.invitacion.estado} />}</dd></div>
             <div><dt>Persona</dt><dd>{a.persona} <small>· {a.documentoPersona}</small></dd></div>
             <div><dt>Permanencia</dt><dd>{textoModalidad(a.modalidad)}{a.cupoIngresos ? <small> · {a.ingresosConsumidos}/{a.cupoIngresos} ingreso{a.cupoIngresos === 1 ? '' : 's'}</small> : null}</dd></div>
           </dl>
           <div className="dt-bloques">
             <section className="dt-bloque" aria-label="Acceso autorizado">
-              <h3>Acceso autorizado</h3>
+              <h3><IconoBloque nombre="sede" />Acceso autorizado</h3>
               <dl>
                 <div><dt>Sede y destino</dt><dd>{a.sede}<small>{a.area}</small></dd></div>
                 <div><dt>Condiciones</dt><dd>{condiciones(a)}</dd></div>
               </dl>
             </section>
             <section className="dt-bloque" aria-label="Trazabilidad">
-              <h3>Trazabilidad</h3>
+              <h3><IconoBloque nombre="documento" />Trazabilidad</h3>
               <dl>
                 <div><dt>Anfitrión</dt><dd>{a.anfitrion ?? '—'}</dd></div>
-                <div><dt>Registrado por</dt><dd>{a.creadoPor ?? '—'}<small>{instante(a.creadoEn)}{a.origen === 'Migracion' ? ' · migrado' : ''}</small></dd></div>
+                <div><dt>Registrado por</dt><dd>{a.creadoPor ?? '—'}<small className="ui-sello">{instante(a.creadoEn)}{a.origen === 'Migracion' ? ' · migrado' : ''}</small></dd></div>
                 {(a.decididoPor || a.origen === 'Politica') && (
-                  <div><dt>Decidido por</dt><dd>{a.decididoPor ?? 'Política de la categoría'}<small>{a.decididoEn && instante(a.decididoEn)}</small></dd></div>
+                  <div><dt>Decidido por</dt><dd>{a.decididoPor ?? 'Política de la categoría'}<small className="ui-sello">{a.decididoEn && instante(a.decididoEn)}</small></dd></div>
                 )}
               </dl>
             </section>
           </div>
           {(a.motivo || a.observacion || a.motivoDecision) && (
             <section className="dt-bloque" aria-label="Motivos y observaciones">
-              <h3>Motivos y observaciones</h3>
+              <h3><IconoBloque nombre="mensaje" />Motivos y observaciones</h3>
               <dl>
                 {a.motivo && <div><dt>Motivo del ingreso</dt><dd><p className="dt-nota">{a.motivo}</p></dd></div>}
                 {a.observacion && <div><dt>Observación</dt><dd><p className="dt-nota">{a.observacion}</p></dd></div>}
@@ -143,6 +158,7 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
               </dl>
             </section>
           )}
+          {a.invitacion && <InvitacionAcceso acceso={a} opciones={opciones} onAviso={onAviso} onCambio={() => refrescar()} />}
           {accion && (
             <div className="pe-subformulario" role="group" aria-label={ACCIONES[accion].titulo}>
               <strong>{ACCIONES[accion].titulo}</strong>
@@ -168,12 +184,12 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
           {a.estado === 'Aprobada' && control.consultar && <CorreoAcceso id={a.idAutorizacion} puedeReenviar={control.editar} onAviso={onAviso} />}
           <ObjetosAcceso acceso={a} opciones={opciones} puedeDecidir={autorizaciones.editar} onCambio={(r, m) => { refrescar(r); onAviso(m) }} />
           <section className="dt-bloque" aria-label="Historial de estados">
-            <h3>Historial de estados</h3>
+            <h3><IconoBloque nombre="reloj" />Historial de estados</h3>
             <ol className="dt-linea">
               {(a.historial ?? []).map((t, i) => (
                 <li key={i} data-tono={t.estadoNuevo === 'Rechazada' || t.estadoNuevo === 'Revocada' || t.estadoNuevo === 'Cancelada' ? 'rechazo' : undefined}>
                   <strong>{t.estadoAnterior ? `${TEXTO_ESTADO[t.estadoAnterior as EstadoAcceso] ?? t.estadoAnterior} → ${TEXTO_ESTADO[t.estadoNuevo as EstadoAcceso] ?? t.estadoNuevo}` : `Registrado (${TEXTO_ESTADO[t.estadoNuevo as EstadoAcceso] ?? t.estadoNuevo})`}</strong>
-                  <small>{t.actor ?? 'Sistema'} · {instante(t.ocurridoEn)}</small>
+                  <small className="ui-sello">{t.actor ?? 'Sistema'} · {instante(t.ocurridoEn)}</small>
                   {t.observacion && <p className="dt-nota">{t.observacion}</p>}
                 </li>
               ))}
@@ -181,12 +197,12 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
           </section>
           {(a.movimientos?.length ?? 0) > 0 && (
             <section className="dt-bloque" aria-label="Movimientos">
-              <h3>Entradas, salidas e intentos</h3>
+              <h3><IconoBloque nombre="accesos" />Entradas, salidas e intentos</h3>
               <ol className="dt-linea">
                 {a.movimientos!.map((m) => (
-                  <li key={m.idMovimiento} data-tono={m.resultado === 'Denegado' ? 'rechazo' : undefined}>
+                  <li key={m.idMovimiento} data-tono={m.resultado === 'Denegado' ? 'rechazo' : m.idMovimiento === entradaVigente ? 'vigente' : 'violeta'}>
                     <strong>{m.tipoMovimiento}{m.resultado === 'Denegado' ? ' denegada' : ''} · {m.puntoAcceso}</strong>
-                    <small>{m.operador ?? '—'} · {enSede(m.ocurridoEn, a.zonaHoraria)}</small>
+                    <small className="ui-sello">{enSede(m.ocurridoEn, a.zonaHoraria)} · {m.operador ?? '—'}</small>
                     {m.motivo && <p className="dt-nota">{m.motivo}</p>}
                   </li>
                 ))}
@@ -194,15 +210,15 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
             </section>
           )}
           <section className="dt-bloque" aria-label="Bitácora">
-            <h3>Bitácora</h3>
+            <h3><IconoBloque nombre="reportes" />Bitácora</h3>
             <button type="button" className="ad-enlace" aria-expanded={verBitacora} onClick={() => setVerBitacora((v) => !v)}>{verBitacora ? 'Ocultar bitácora' : 'Ver bitácora completa (inmutable)'}</button>
             {verBitacora && <EstadoConsulta loading={bitacora.isLoading} error={bitacora.error} empty={!bitacora.data?.length} vacio="Sin eventos." />}
             {verBitacora && bitacora.data && bitacora.data.length > 0 && (
               <ol className="dt-linea" aria-label="Eventos de la bitácora">
                 {bitacora.data.map((e) => (
                   <li key={e.idAuditoria} data-tono={e.resultado === 'Denegado' || e.resultado === 'Rechazado' ? 'rechazo' : e.resultado === 'Alerta' ? 'violeta' : undefined}>
-                    <strong>{TEXTO_EVENTO[e.accion] ?? e.accion}{e.entidad !== 'Autorizacion' ? ` · ${e.entidad === 'AutorizacionObjeto' ? 'objeto' : e.entidad.toLowerCase()} #${e.idRegistro}` : ''}{e.resultado !== 'Exitoso' ? ` (${e.resultado.toLowerCase()})` : ''}</strong>
-                    <small>{e.usuario ?? 'Sistema'} · {instante(e.ocurridoEn)}{e.direccionIp ? ` · IP ${e.direccionIp}` : ''}</small>
+                    <strong>{TEXTO_EVENTO[e.accion] ?? e.accion}{e.entidad !== 'Autorizacion' && e.entidad !== 'InvitacionAcceso' ? ` · ${e.entidad === 'AutorizacionObjeto' ? 'objeto' : e.entidad.toLowerCase()} #${e.idRegistro}` : ''}{e.resultado !== 'Exitoso' ? ` (${e.resultado.toLowerCase()})` : ''}</strong>
+                    <small className="ui-sello">{e.usuario ?? (['AceptarInvitacion', 'RechazarInvitacion', 'ReportarInconsistencia'].includes(e.accion) ? 'Visitante' : 'Sistema')} · {instante(e.ocurridoEn)}{e.direccionIp ? ` · IP ${e.direccionIp}` : ''}</small>
                   </li>
                 ))}
               </ol>
@@ -233,7 +249,7 @@ function CorreoAcceso({ id, puedeReenviar, onAviso }: { id: number; puedeReenvia
   })
   return (
     <section className="dt-bloque" aria-label="Correo de acceso">
-      <h3>Correo de acceso</h3>
+      <h3><IconoBloque nombre="correo" />Correo de acceso</h3>
       {envios.isLoading && <p className="dt-nota">Cargando envíos…</p>}
       {envios.data !== undefined && lista.length === 0 && <p className="dt-nota">Aún no se ha enviado el correo con el código QR.</p>}
       {lista.length > 0 && (
@@ -241,7 +257,7 @@ function CorreoAcceso({ id, puedeReenviar, onAviso }: { id: number; puedeReenvia
           {lista.map((n) => (
             <li key={n.idNotificacionAcceso} data-tono={n.estado === 'Fallido' ? 'rechazo' : undefined}>
               <strong>{TEXTO_TIPO_ENVIO[n.tipo] ?? n.tipo} · {TEXTO_ENVIO[n.estado] ?? n.estado}{n.destino ? ` · ${n.destino}` : ''}</strong>
-              <small>{instante(n.enviadoEn ?? n.creadoEn)} · {n.intentos} intento{n.intentos === 1 ? '' : 's'}</small>
+              <small className="ui-sello">{instante(n.enviadoEn ?? n.creadoEn)} · {n.intentos} intento{n.intentos === 1 ? '' : 's'}</small>
               {n.ultimoError && <p className="dt-nota" data-tono="rechazo">{n.ultimoError}</p>}
             </li>
           ))}
@@ -276,7 +292,7 @@ function EntradaAcceso({ acceso, opciones, onRegistrada }: { acceso: RegistroAcc
   })
   return (
     <section className="dt-bloque" aria-label="Registrar entrada">
-      <h3>Registrar entrada</h3>
+      <h3><IconoBloque nombre="entrada" />Registrar entrada</h3>
       {(acceso.motivosIngreso?.length ?? 0) > 0 && (
         <ul className="vi-alerta" aria-label="Motivos por los que hoy no puede ingresar">{acceso.motivosIngreso!.map((m) => <li key={m}>{m}</li>)}</ul>
       )}
@@ -315,7 +331,7 @@ function ObjetosAcceso({ acceso, opciones, puedeDecidir, onCambio }: { acceso: R
   if (acceso.objetos.length === 0) return null
   return (
     <section className="dt-bloque" aria-label="Vehículos y dispositivos">
-      <h3>Vehículos y dispositivos</h3>
+      <h3><IconoBloque nombre="vehiculos" />Vehículos y dispositivos</h3>
       <ul className="dt-objetos">
         {acceso.objetos.map((o) => {
           const activa = decision?.id === o.idAutorizacionObjeto ? decision : null
@@ -331,7 +347,7 @@ function ObjetosAcceso({ acceso, opciones, puedeDecidir, onCambio }: { acceso: R
               <header>
                 <div><strong>{o.objeto ?? `${o.tipoObjeto} #${o.idObjeto}`}</strong><small>{o.tipoObjeto === 'Vehiculo' ? 'Vehículo' : 'Dispositivo'}{o.decididoPor ? ` · ${o.decididoPor}` : ''}</small></div>
                 <div className="dt-objeto-acciones">
-                  {o.dentro && <span className="au-vigencia" data-vigencia="Vigente">Dentro</span>}
+                  {o.dentro && <span className="au-vigencia ca-dentro" data-vigencia="Vigente">Dentro</span>}
                   <span className="dt-decision" data-estado={o.estado}>{TEXTO_OBJETO[o.estado]}</span>
                   {!activa && !moviendo && tipoMovimiento && (
                     <button type="button" className="ad-boton-sec" onClick={() => { setDecision(null); setMovimiento({ id: o.idAutorizacionObjeto, tipo: tipoMovimiento }) }}>
@@ -346,6 +362,7 @@ function ObjetosAcceso({ acceso, opciones, puedeDecidir, onCambio }: { acceso: R
                   ))}
                 </div>
               </header>
+              {o.idAutorizacionObjetoAnterior && <p className="dt-nota">Reenvío de la solicitud revocada #{o.idAutorizacionObjetoAnterior}.</p>}
               {o.motivoDecision && <p className="dt-nota" data-tono={o.estado === 'Aprobada' ? undefined : 'rechazo'}>{o.motivoDecision}</p>}
               {o.dentro && o.entradaEn && <p className="dt-nota">Dentro desde {enSede(o.entradaEn, acceso.zonaHoraria)}{acceso.dentro ? '' : ' · la persona ya salió'}</p>}
               {moviendo && (

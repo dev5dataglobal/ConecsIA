@@ -8,13 +8,17 @@ export interface SeccionProps {
   pestanas: ReactNode
 }
 
-/** Cada sección es un módulo propio (app_modulos) con su ruta; la pestaña solo aparece si el servidor lo concede. */
+/**
+ * Secciones de Administración. Cada una se autoriza con un módulo (app_modulos): la pestaña y su ítem del menú lateral solo
+ * aparecen si el servidor lo concede y sus endpoints exigen el mismo módulo. «Sedes y áreas» y «Puntos de acceso» usan
+ * el módulo «sedes»; «Marca y correo», el módulo «organizaciones» (los mismos que validan sus endpoints).
+ */
 export const SECCIONES: { id: Seccion; codigo: string; etiqueta: string; icono: NombreIcono }[] = [
   { id: 'usuarios', codigo: 'usuarios', etiqueta: 'Usuarios', icono: 'personas' },
   { id: 'perfiles', codigo: 'perfiles', etiqueta: 'Perfiles', icono: 'autorizaciones' },
-  { id: 'organizaciones', codigo: 'organizaciones', etiqueta: 'Organizaciones', icono: 'sede' },
+  { id: 'organizaciones', codigo: 'organizaciones', etiqueta: 'Organizaciones', icono: 'organizacion' },
   { id: 'zonas-empresariales', codigo: 'zonas_empresariales', etiqueta: 'Zonas empresariales', icono: 'administracion' },
   { id: 'sedes', codigo: 'sedes', etiqueta: 'Sedes y áreas', icono: 'sede' },
-  { id: 'puntos-acceso', codigo: 'sedes', etiqueta: 'Puntos de acceso', icono: 'accesos' },
-  { id: 'marca', codigo: 'organizaciones', etiqueta: 'Marca y correo', icono: 'autorizaciones' },
+  { id: 'puntos-acceso', codigo: 'sedes', etiqueta: 'Puntos de acceso', icono: 'ubicacion' },
+  { id: 'marca', codigo: 'organizaciones', etiqueta: 'Marca y correo', icono: 'correo' },
 ]
