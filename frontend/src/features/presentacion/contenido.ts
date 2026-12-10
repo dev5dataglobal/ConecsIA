@@ -93,13 +93,6 @@ export const SECTORES: {
   },
 ]
 
-/** Atributos de respaldo de la sección Dataglobal: capacidades, no cifras. */
-export const RESPALDO = [
-  { valor: 'Aislada', texto: 'Cada organización con sus datos' },
-  { valor: 'Multi-sede', texto: 'Sedes, zonas y puntos de acceso' },
-  { valor: 'Trazable', texto: 'Quién, cuándo y dónde' },
-] as const
-
 /** Pases ficticios de la demostración del hero. */
 export const PASES_DEMO = [
   { nombre: 'Visitante de ejemplo', destino: 'Torre A', punto: 'Torniquete 01 · Sede central' },

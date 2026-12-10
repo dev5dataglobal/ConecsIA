@@ -393,3 +393,6 @@
   .lg-pase[data-estado='rechazado'], .lg-pase[data-estado='validando'] .lg-qr-scan { animation: none; }
   .lg-enviar-texto[data-oculto], .lg-spinner { transform: none; filter: none; }
 }
+
+/* Cursor de la página principal (CursorOrbe): lienzo fijo encima de todo, sin capturar eventos. */
+.lg .lp-cursor { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }

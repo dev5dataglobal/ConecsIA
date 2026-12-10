@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/problemDetails'
 import { useT } from '../../shared/i18n/traductor'
 import { ProblemDetailsAlert } from '../../shared/ui/ProblemDetailsAlert'
+import { CursorOrbe } from '../presentacion/Ambiente'
 import { ingresar, restablecerContrasena, solicitarRecuperacion, validarEnlaceRecuperacion } from './apiSesion'
 import { haySesion } from './sesion'
 import './ingresar.css'
@@ -223,6 +224,8 @@ export function IngresarPage({ modo = 'ingresar' }: { modo?: ModoIngreso }) {
           </div>
         </div>
       </section>
+      {/* Mismo cursor que la página principal (halo morado → lima sobre lo interactivo). */}
+      <CursorOrbe />
     </main>
   )
 }

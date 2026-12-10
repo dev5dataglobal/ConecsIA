@@ -1,10 +1,11 @@
+import logoDataglobal from './dataglobal-logo.png'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { LogoConecsia } from '../../shared/ui/Marca'
 import { CursorOrbe, UniversoFondo } from './Ambiente'
 import { useMagnetico, useRevelar } from './efectos'
 import { CarruselSectores } from './CarruselSectores'
-import { MOMENTOS, RESPALDO, SECCIONES_NAV, type TipoSolicitud } from './contenido'
+import { MOMENTOS, SECCIONES_NAV, type TipoSolicitud } from './contenido'
 import { PaseDemo } from './PaseDemo'
 import { usePaseDemo } from './estadoPase'
 import { WidgetContacto } from './WidgetContacto'
@@ -223,45 +224,109 @@ function ParaQuien() {
   )
 }
 
-function Respaldo({ onContacto }: { onContacto: () => void }) {
+const SITIO_DATAGLOBAL = 'https://dataglobal.co/'
+
+function Respaldo() {
   return (
-    <section id="dataglobal" className="lp-respaldo" aria-labelledby="lp-respaldo-titulo">
-      <div className="lp-contenedor lp-respaldo-interior" data-revelar>
-        <p className="lp-sello lp-mono">
+    <section id="dataglobal" className="lp-dg" aria-labelledby="lp-respaldo-titulo">
+      <div className="lp-dg-fondo" aria-hidden="true">
+        <span className="lp-dg-esfera lp-dg-esfera-lima" />
+        <span className="lp-dg-esfera lp-dg-esfera-morada" />
+        <span className="lp-dg-esfera lp-dg-esfera-difusa" />
+        <svg className="lp-dg-ola" viewBox="0 0 1440 320" preserveAspectRatio="none" focusable="false">
+          <defs>
+            <linearGradient id="lp-dg-ola-linea" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#d5f379" stopOpacity="0.9" />
+              <stop offset="0.55" stopColor="#d5f379" stopOpacity="0.5" />
+              <stop offset="0.8" stopColor="#d5f379" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 40 C 220 70, 420 210, 700 268 C 860 300, 1000 312, 1180 300" fill="none" stroke="url(#lp-dg-ola-linea)" strokeWidth="2.5" />
+        </svg>
+      </div>
+      <div className="lp-contenedor lp-dg-interior" data-revelar>
+        <p className="lp-dg-sello">
           <i aria-hidden="true" />
-          Ingeniería de software · Dataglobal
+          Plataforma desarrollada por
           <i aria-hidden="true" />
         </p>
-        <h2 id="lp-respaldo-titulo">
-          Ingeniería de acceso diseñada y respaldada por{' '}
-          <span className="lp-lima">Dataglobal.</span>
+        <h2 id="lp-respaldo-titulo" className="lp-dg-logo">
+          <a href={SITIO_DATAGLOBAL} target="_blank" rel="noopener noreferrer" className="lp-dg-logo-enlace">
+            <img src={logoDataglobal} alt="Dataglobal · Innovamos empresas, cambiamos vidas (abre dataglobal.co en una pestaña nueva)" width={674} height={196} />
+          </a>
         </h2>
-        <p className="lp-intro">
-          Implementación acompañada, evolución continua y soporte directo con el equipo que
-          construye ConecsIA.
+        <span className="lp-dg-divisor" aria-hidden="true" />
+        <p className="lp-dg-lema">
+          Porque creemos en soluciones que mejoran la <b>calidad de vida.</b>
         </p>
-        <dl className="lp-respaldo-datos">
-          {RESPALDO.map((r) => (
-            <div key={r.valor}>
-              <dt>{r.texto}</dt>
-              <dd className="lp-mono">{r.valor}</dd>
-            </div>
-          ))}
-        </dl>
         <div className="lp-respaldo-acciones">
-          <button
-            type="button"
-            className="lp-btn lp-btn-lima lp-btn-grande lp-magnetico"
-            onClick={onContacto}
-          >
-            Comunícate con nosotros <span aria-hidden="true">→</span>
-          </button>
+          <a href={SITIO_DATAGLOBAL} target="_blank" rel="noopener noreferrer" className="lp-btn lp-btn-lima lp-btn-grande lp-magnetico">
+            Conócenos <span aria-hidden="true">↗</span>
+          </a>
           <Link to="/ingresar" className="lp-enlace-suave">
             Ya tengo cuenta · Iniciar sesión
           </Link>
         </div>
       </div>
     </section>
+  )
+}
+
+/** Pie de la presentación: marca, enlaces rápidos y contacto de Dataglobal. */
+function Pie({ onContacto }: { onContacto: () => void }) {
+  return (
+    <footer className="lp-footer">
+      <div className="lp-contenedor">
+        <div className="lp-pie-rejilla">
+          <div className="lp-pie-marca">
+            <a href="#apertura" className="lp-pie-logo" aria-label="ConecsIA, ir al inicio">
+              <span className="lp-marca-tile"><LogoConecsia /></span>
+              <strong>ConecsIA</strong>
+            </a>
+            <p>
+              Gestión y control de accesos para organizaciones con una o varias sedes: quién está
+              autorizado, quién entra, quién sale y quién sigue dentro.
+            </p>
+            <a href={SITIO_DATAGLOBAL} target="_blank" rel="noopener noreferrer" className="lp-pie-dg">
+              <small>Desarrollado por</small>
+              <img src={logoDataglobal} alt="Dataglobal (abre dataglobal.co en una pestaña nueva)" width={674} height={196} loading="lazy" />
+            </a>
+          </div>
+
+          <nav className="lp-pie-columna" aria-label="Enlaces rápidos">
+            <h2>Enlaces rápidos</h2>
+            <ul>
+              <li><a href="#apertura">Inicio</a></li>
+              {SECCIONES_NAV.map((s) => (
+                <li key={s.id}><a href={`#${s.id}`}>{s.texto}</a></li>
+              ))}
+              <li><Link to="/ingresar">Iniciar sesión</Link></li>
+            </ul>
+          </nav>
+
+          <div className="lp-pie-columna">
+            <h2>Contacto</h2>
+            <ul>
+              <li><a href="mailto:info@dataglobal.com.co">info@dataglobal.com.co</a></li>
+              <li><a href="tel:+573153675477">+57 315 3675477</a></li>
+              <li><span>Bogotá DC, Colombia</span></li>
+              <li>
+                <button type="button" className="lp-pie-contacto" onClick={onContacto}>
+                  Escríbenos un mensaje <span aria-hidden="true">→</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="lp-pie-base">
+          <p>© {ANIO} <b>Data Global S.A.S.</b> Todos los derechos reservados.</p>
+          <a href={SITIO_DATAGLOBAL} target="_blank" rel="noopener noreferrer">
+            dataglobal.co <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </footer>
   )
 }
 
@@ -305,20 +370,10 @@ export function PresentacionPage() {
         <Apertura onAdquirir={() => abrirContacto('Adquirir ConecsIA')} />
         <Narrativa />
         <ParaQuien />
-        <Respaldo onContacto={() => abrirContacto()} />
+        <Respaldo />
       </main>
 
-      <footer className="lp-footer">
-        <div className="lp-contenedor lp-footer-fila lp-mono">
-          <p>
-            <i aria-hidden="true" />
-            ConecsIA · Desarrollado por <b>Dataglobal</b>
-          </p>
-          <p>
-            © {ANIO} Dataglobal · <Link to="/ingresar">Iniciar sesión</Link>
-          </p>
-        </div>
-      </footer>
+      <Pie onContacto={() => abrirContacto()} />
 
       <WidgetContacto
         abierto={contactoAbierto}

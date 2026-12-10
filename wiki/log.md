@@ -988,3 +988,28 @@ Solo se agregan entradas al final. Formato: `## [AAAA-MM-DD] tipo | título`.
 - `QrScanner.tsx`: el campo «Escanea aquí o pega el código» se reemplaza por una zona para cargar la imagen del QR (clic o arrastrar), decodificada con `Html5Qrcode.scanFile`; errores visibles si no es imagen o no hay QR legible. Estilos `.vq-archivo` en `registro.css`; se retiraron los de `.vq-manual`.
 - Consecuencia: ya no se admite lector físico tipo teclado ni pegar el enlace (anotado como advertencia en [[Registro]]).
 - Verificado: `tsc -b`, Vitest carnet/registro 22/22 (pruebas nuevas de carga de imagen y QR ilegible), `oxlint` sin avisos nuevos; sin revisión en navegador ni reconstrucción de la imagen `web`.
+
+## [2026-12-10] implementacion | Landing: sección Dataglobal con el diseño de marca
+- `PresentacionPage.tsx` (`Respaldo`): nueva escena según la pieza gráfica del usuario: fondo noche con manchas y ola violeta, línea y esfera lima, planeta con órbitas, «Plataforma desarrollada por» con líneas, logotipo Dataglobal (símbolo SVG aproximado + «dataglobal» en Comfortaa), divisor lima y lema «Porque creemos en soluciones que mejoran la calidad de vida.». Se conservan «Comunícate con nosotros» e «Iniciar sesión».
+- Se retiraron los atributos `RESPALDO` (contenido.ts) y los estilos `lp-respaldo`/`lp-sello`; estilos nuevos `lp-dg-*` en `presentacion.css`. `index.html` carga Comfortaa 400/700.
+- Pendiente: reemplazar el símbolo aproximado por el SVG oficial del logo de Dataglobal cuando se tenga el archivo.
+- tsc limpio; vitest presentación 9/9; revisado en Docker 8080.
+
+## [2026-12-10] implementacion | Landing: sección Dataglobal integrada al fondo
+- Por pedido del usuario la sección ya no tiene fondo propio: se quitaron el degradado, la mancha violeta, la ola rellena y el planeta propio; se ve el universo 3D fijo de la presentación detrás.
+- Se conservan: «Plataforma desarrollada por» con líneas, logotipo, divisor lima, lema, esferas (más tenues), línea lima curva y los botones. Halo violeta suave detrás del logo.
+- tsc limpio; vitest presentación 9/9; revisado en Docker 8080.
+
+## [2026-12-10] implementacion | Landing: logo oficial de Dataglobal
+- El usuario entregó el logo oficial (PNG blanco con transparencia, con el lema «Innovamos empresas cambiamos vidas.»). Se recortó y se guardó en `frontend/src/features/presentacion/dataglobal-logo.png`; reemplaza el símbolo SVG aproximado y el texto en Comfortaa (fuente retirada de `index.html`).
+- Resuelve el pendiente del logo registrado antes. tsc limpio; vitest presentación 9/9; revisado en Docker 8080.
+
+## [2026-12-10] implementacion | Landing: enlaces a dataglobal.co
+- Sección Dataglobal: el logo es un enlace a https://dataglobal.co/ (pestaña nueva, `noopener noreferrer`) y el botón «Comunícate con nosotros» se reemplazó por «Conócenos ↗» hacia el mismo sitio. El contacto sigue disponible en el encabezado y el widget «Escríbenos».
+- tsc limpio; vitest presentación 9/9; imagen `web` reconstruida.
+
+## [2026-12-10] implementacion | Landing: pie nuevo · Login: cursor de la página principal
+- Pie de la presentación (`Pie` en `PresentacionPage.tsx`, estilos `lp-pie-*`): marca ConecsIA con descripción y «Desarrollado por» + logo Dataglobal (enlace a dataglobal.co); columna «Enlaces rápidos» (Inicio, Experiencia, Para quién, Dataglobal, Iniciar sesión); columna «Contacto» (info@dataglobal.com.co, +57 315 3675477, Bogotá DC, «Escríbenos un mensaje» abre el formulario); base con «© AAAA Data Global S.A.S. Todos los derechos reservados.» y enlace a dataglobal.co. Datos de contacto tomados del pie del sitio de Dataglobal que compartió el usuario.
+- Pendiente: redes sociales (Facebook, Instagram, LinkedIn) y «Política de privacidad y protección de datos personales» no se incluyeron por falta de URLs.
+- Login (`IngresarPage.tsx`): usa el mismo `CursorOrbe` de la presentación (halo morado → lima sobre lo interactivo; solo puntero fino y sin movimiento reducido).
+- tsc limpio; vitest presentación + sesión 21/21; revisado en Docker 8080.
