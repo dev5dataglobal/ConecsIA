@@ -1,77 +1,78 @@
 import type { ReactNode } from 'react'
 
 /**
- * Ilustraciones vectoriales propias (sin fotos ni marcas) para el carrusel «Para quién».
- * Escenas nocturnas bajo un cielo violeta de marca, con ventanas en lila y alguna en lima (la
- * portería de noche). Decorativas (aria-hidden).
+ * Diagramas arquitectónicos propios (sin fotos ni marcas) para el carrusel «Para quién»: líneas finas
+ * sobre noche, con ventanas en lima y lila de marca. Decorativos (aria-hidden).
  */
 export type EscenaSector =
   'empresas' | 'residencial' | 'educacion' | 'club' | 'coworking' | 'industrial' | 'otras'
 
-/** Luz de ventana: lima de marca, lila claro y lila: la misma familia que la landing. */
-const V = '#c9f26b'
-const L = '#d9d3f6'
-const C = '#9c8be7'
+const MORADO = '#6953da'
+const LILA = '#9c8be7'
+const LAVANDA = '#bdb6e6'
+const LIMA = '#d5f379'
 
-/** Rejilla de ventanas; algunas encendidas de forma determinista. */
-function Ventanas({
+/** Fila de ventanas iguales. */
+function Fila({
   x,
   y,
-  cols,
-  filas,
-  w = 6,
-  h = 5,
-  gx = 4,
-  gy = 5,
-  luz = V,
-  semilla = 1,
+  n,
+  paso,
+  w = 10,
+  h = 7,
+  color,
 }: {
   x: number
   y: number
-  cols: number
-  filas: number
+  n: number
+  paso: number
   w?: number
   h?: number
-  gx?: number
-  gy?: number
-  luz?: string
-  semilla?: number
+  color: string
 }) {
-  const celdas: ReactNode[] = []
-  for (let f = 0; f < filas; f++)
-    for (let c = 0; c < cols; c++) {
-      const on = (f * 7 + c * 3 + semilla) % 3 === 0
-      celdas.push(
-        <rect
-          key={`${f}-${c}`}
-          x={x + c * (w + gx)}
-          y={y + f * (h + gy)}
-          width={w}
-          height={h}
-          rx={1}
-          fill={on ? luz : '#26262a'}
-          opacity={on ? 0.6 : 1}
-        />,
-      )
-    }
-  return <>{celdas}</>
-}
-
-function Arbol({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <rect x={-1} y={0} width={2} height={10} fill="#2b2b2f" />
-      <circle cx={0} cy={-4} r={8} fill="#232326" />
-      <circle cx={-3} cy={-7} r={5} fill="#2c2c30" />
+    <g fill={color}>
+      {Array.from({ length: n }, (_, i) => (
+        <rect key={i} x={x + i * paso} y={y} width={w} height={h} rx={1.5} />
+      ))}
     </g>
   )
 }
 
-function Farola({ x, y, color = L }: { x: number; y: number; color?: string }) {
+/** Señal de punto de acceso: anillo con núcleo lima. */
+function Punto({
+  x,
+  y,
+  r = 13,
+  check = false,
+}: {
+  x: number
+  y: number
+  r?: number
+  check?: boolean
+}) {
   return (
     <g>
-      <rect x={x} y={y} width={1.5} height={26} fill="#3a3a3f" />
-      <circle cx={x + 0.75} cy={y} r={2.2} fill={color} />
+      <circle
+        cx={x}
+        cy={y}
+        r={r}
+        fill={MORADO}
+        fillOpacity={0.25}
+        stroke={LIMA}
+        strokeWidth={1.5}
+      />
+      {check ? (
+        <path
+          d={`M${x - 4} ${y}l3 3 5-6`}
+          stroke={LIMA}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <circle cx={x} cy={y} r={4.2} fill={LIMA} />
+      )}
     </g>
   )
 }
@@ -79,190 +80,329 @@ function Farola({ x, y, color = L }: { x: number; y: number; color?: string }) {
 const ESCENAS: Record<EscenaSector, ReactNode> = {
   empresas: (
     <>
-      <rect x={40} y={40} width={60} height={110} fill="#1c1c1f" />
-      <Ventanas x={46} y={48} cols={5} filas={9} semilla={2} />
-      <rect x={110} y={20} width={70} height={130} fill="#212124" />
-      <rect x={110} y={20} width={70} height={3} fill={C} opacity={0.8} />
-      <Ventanas x={116} y={30} cols={6} filas={11} w={6} luz={C} semilla={3} />
-      <rect x={190} y={60} width={56} height={90} fill="#1c1c1f" />
-      <Ventanas x={196} y={68} cols={4} filas={7} w={8} luz={L} semilla={5} />
-      <rect x={256} y={80} width={40} height={70} fill="#19191c" />
-      <Ventanas x={262} y={88} cols={3} filas={5} w={7} semilla={1} />
-      <Arbol x={30} y={142} />
-      <Arbol x={300} y={142} s={1.1} />
+      <rect
+        x="108"
+        y="24"
+        width="78"
+        height="116"
+        rx="4"
+        fill="#181530"
+        stroke={LILA}
+        strokeWidth="1.4"
+      />
+      <line x1="108" y1="24" x2="186" y2="24" stroke={LIMA} strokeWidth="2.5" />
+      <rect
+        x="194"
+        y="48"
+        width="68"
+        height="92"
+        rx="4"
+        fill="#141228"
+        stroke={MORADO}
+        strokeWidth="1.2"
+      />
+      <g fill={LAVANDA}>
+        {[38, 52, 66, 80, 94].map((y) => (
+          <rect key={y} x="122" y={y} width="50" height="4.5" rx="1.5" />
+        ))}
+      </g>
+      <Fila x={206} y={62} n={3} paso={16} w={9} color={LILA} />
+      <Fila x={206} y={78} n={3} paso={16} w={9} color={LIMA} />
+      <rect
+        x="133"
+        y="114"
+        width="28"
+        height="26"
+        rx="3"
+        fill={LIMA}
+        fillOpacity="0.22"
+        stroke={LIMA}
+        strokeWidth="1.5"
+      />
+      <Punto x={298} y={46} r={12} check />
+      <line
+        x1="161"
+        y1="126"
+        x2="290"
+        y2="56"
+        stroke={LIMA}
+        strokeWidth="1.6"
+        strokeDasharray="4 3"
+      />
     </>
   ),
   residencial: (
     <>
-      <rect x={30} y={60} width={80} height={90} fill="#1e1e21" />
-      <polygon points="26,60 70,36 114,60" fill="#28282c" />
-      <Ventanas x={38} y={70} cols={5} filas={6} w={9} h={7} gx={6} luz={L} semilla={4} />
-      <rect x={130} y={50} width={90} height={100} fill="#212124" />
-      <Ventanas x={138} y={60} cols={6} filas={7} w={8} h={7} gx={6} luz={V} semilla={2} />
-      <rect x={236} y={72} width={64} height={78} fill="#1e1e21" />
-      <Ventanas x={244} y={82} cols={4} filas={5} w={9} h={7} gx={6} luz={C} semilla={6} />
-      {/* Portería */}
-      <rect x={112} y={122} width={18} height={28} fill="#2e2e33" />
-      <rect x={115} y={127} width={12} height={8} fill={L} opacity={0.7} />
-      <rect x={96} y={140} width={50} height={2} fill={L} opacity={0.6} />
-      <Arbol x={20} y={142} s={1.1} />
-      <Arbol x={226} y={144} />
+      <rect
+        x="54"
+        y="34"
+        width="94"
+        height="106"
+        rx="4"
+        fill="#181530"
+        stroke={LILA}
+        strokeWidth="1.4"
+      />
+      <Fila x={68} y={48} n={4} paso={18} color={LIMA} />
+      <Fila x={68} y={64} n={4} paso={18} color={LIMA} />
+      <Fila x={68} y={80} n={4} paso={18} color={LIMA} />
+      <rect
+        x="178"
+        y="54"
+        width="84"
+        height="86"
+        rx="4"
+        fill="#141228"
+        stroke={LIMA}
+        strokeOpacity="0.55"
+        strokeWidth="1.2"
+      />
+      <Fila x={192} y={68} n={4} paso={17} w={9} color={LAVANDA} />
+      <Fila x={192} y={84} n={4} paso={17} w={9} color={LAVANDA} />
+      <rect
+        x="276"
+        y="104"
+        width="44"
+        height="36"
+        rx="3"
+        fill="#1d1840"
+        stroke={LILA}
+        strokeWidth="1.2"
+      />
+      <line x1="270" y1="140" x2="330" y2="140" stroke={LILA} strokeWidth="1.4" />
+      <Punto x={294} y={52} r={14} />
+      <line
+        x1="148"
+        y1="124"
+        x2="284"
+        y2="62"
+        stroke={LIMA}
+        strokeWidth="2"
+        strokeDasharray="4 3"
+      />
     </>
   ),
   educacion: (
     <>
-      <rect x={60} y={70} width={200} height={80} fill="#1f1f22" />
-      <polygon points="50,70 160,32 270,70" fill="#2a2a2e" />
       <polygon
-        points="50,70 160,32 270,70"
-        fill="none"
-        stroke={V}
-        strokeWidth={1.5}
-        opacity={0.8}
+        points="180,22 76,58 284,58"
+        fill="#191636"
+        stroke={LIMA}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
       />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <rect key={i} x={78 + i * 32} y={78} width={8} height={66} fill="#36363b" />
-      ))}
-      <Ventanas
-        x={92}
-        y={86}
-        cols={5}
-        filas={3}
-        w={12}
-        h={10}
-        gx={20}
-        gy={10}
-        luz={L}
-        semilla={3}
+      <circle cx="180" cy="43" r="6.5" fill={LIMA} />
+      <rect x="92" y="58" width="176" height="82" fill="#141228" stroke={LILA} strokeWidth="1.3" />
+      <g fill="#28234a">
+        {[108, 142, 176, 210, 244].map((x) => (
+          <rect key={x} x={x} y="58" width="8" height="82" />
+        ))}
+      </g>
+      <Fila x={122} y={74} n={4} paso={34} w={12} h={9} color={LIMA} />
+      <Fila x={122} y={92} n={4} paso={34} w={12} h={9} color={LAVANDA} />
+      <rect
+        x="164"
+        y="114"
+        width="32"
+        height="26"
+        rx="2"
+        fill="#221d45"
+        stroke={LIMA}
+        strokeOpacity="0.6"
       />
-      <circle cx={160} cy={54} r={7} fill={C} opacity={0.8} />
-      <rect x={0} y={148} width={320} height={4} fill="#232326" />
-      <Arbol x={30} y={142} s={1.2} />
-      <Arbol x={292} y={142} s={1.2} />
+      <Punto x={52} y={118} r={11} />
+      <Punto x={308} y={118} r={11} />
     </>
   ),
   club: (
     <>
-      <rect x={30} y={78} width={110} height={56} fill="#212124" />
-      <polygon points="22,80 85,52 148,80" fill="#2a2a2e" />
-      <Ventanas x={40} y={90} cols={6} filas={2} w={12} h={10} gx={4} gy={8} luz={L} semilla={2} />
-      {/* Piscina */}
-      <rect x={160} y={120} width={130} height={22} rx={4} fill={C} opacity={0.35} />
-      <path
-        d="M166 128 q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0"
-        stroke={C}
-        strokeWidth={1.2}
-        fill="none"
-        opacity={0.9}
-      />
-      {/* Cancha */}
+      <polygon points="102,36 42,66 162,66" fill="#181530" stroke={LILA} strokeWidth="1.4" />
       <rect
-        x={176}
-        y={70}
-        width={100}
-        height={40}
-        fill="none"
-        stroke={L}
-        strokeWidth={1.2}
-        opacity={0.7}
+        x="52"
+        y="66"
+        width="100"
+        height="68"
+        fill="#141228"
+        stroke={MORADO}
+        strokeWidth="1.1"
       />
-      <line x1={226} y1={70} x2={226} y2={110} stroke={L} strokeWidth={1} opacity={0.7} />
-      <Farola x={160} y={90} color={V} />
-      <Farola x={296} y={90} />
-      <Arbol x={14} y={142} />
+      <Fila x={64} y={78} n={5} paso={17} h={8} color={LIMA} />
+      <Fila x={64} y={94} n={5} paso={17} h={8} color={LAVANDA} />
+      <line x1="186" y1="82" x2="186" y2="134" stroke={LILA} strokeWidth="2" />
+      <circle cx="186" cy="80" r="4" fill={LIMA} />
+      <rect
+        x="208"
+        y="68"
+        width="110"
+        height="32"
+        rx="6"
+        fill="#161330"
+        stroke={LILA}
+        strokeWidth="1.4"
+      />
+      <line
+        x1="222"
+        y1="84"
+        x2="298"
+        y2="84"
+        stroke={LAVANDA}
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <rect
+        x="208"
+        y="110"
+        width="110"
+        height="24"
+        rx="12"
+        fill="#191637"
+        stroke={LIMA}
+        strokeWidth="1.5"
+      />
+      <circle cx="224" cy="122" r="4" fill={LIMA} />
+      <line
+        x1="236"
+        y1="122"
+        x2="302"
+        y2="122"
+        stroke={LIMA}
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
     </>
   ),
   coworking: (
     <>
-      <rect x={0} y={0} width={320} height={160} fill="#18181b" />
-      <Ventanas
-        x={196}
-        y={18}
-        cols={4}
-        filas={4}
-        w={24}
-        h={18}
-        gx={4}
-        gy={4}
-        luz="#2a2a2e"
-        semilla={1}
+      <rect
+        x="60"
+        y="30"
+        width="240"
+        height="110"
+        rx="6"
+        fill="#141228"
+        stroke={LILA}
+        strokeWidth="1.3"
       />
-      {/* Lámpara anular */}
-      <ellipse cx={130} cy={46} rx={56} ry={8} fill="none" stroke={V} strokeWidth={3} />
-      <line x1={130} y1={0} x2={130} y2={38} stroke="#3a3a3f" />
-      {/* Mesa y sillas */}
-      <polygon points="54,104 206,104 226,120 34,120" fill="#34302b" />
-      <polygon points="54,104 206,104 226,120 34,120" fill={L} opacity={0.06} />
-      {[48, 82, 116, 150, 184].map((x) => (
-        <rect key={x} x={x} y={92} width={14} height={14} rx={3} fill="#252529" />
+      {[0, 1, 2].map((c) => (
+        <g key={c}>
+          <rect
+            x={84 + c * 70}
+            y="52"
+            width="52"
+            height="22"
+            rx="4"
+            fill="#1d1840"
+            stroke={c === 1 ? LIMA : LILA}
+            strokeWidth="1.3"
+          />
+          <circle cx={98 + c * 70} cy="86" r="5" fill={c === 1 ? LIMA : LAVANDA} />
+          <circle cx={122 + c * 70} cy="86" r="5" fill={LAVANDA} fillOpacity="0.6" />
+          <rect
+            x={84 + c * 70}
+            y="100"
+            width="52"
+            height="22"
+            rx="4"
+            fill="#1d1840"
+            stroke={LILA}
+            strokeOpacity="0.6"
+            strokeWidth="1.1"
+          />
+        </g>
       ))}
-      <rect x={110} y={98} width={18} height={6} fill={C} opacity={0.7} />
-      <rect x={34} y={120} width={4} height={30} fill="#2b2b2f" />
-      <rect x={222} y={120} width={4} height={30} fill="#2b2b2f" />
-      <Arbol x={268} y={140} s={1.4} />
-      <Arbol x={20} y={140} s={1.2} />
+      <Punto x={300} y={32} r={12} check />
     </>
   ),
   industrial: (
     <>
-      {[0, 1, 2].map((i) => (
-        <g key={i} transform={`translate(${150 + i * 50} ${60 - i * 6})`}>
-          <rect width={56} height={90 + i * 6} fill={i % 2 ? '#212124' : '#1c1c1f'} />
-          <rect width={56} height={2} fill={L} opacity={0.9} />
-          <rect x={14} y={60} width={26} height={30 + i * 6} fill="#2e2e33" />
-        </g>
-      ))}
-      <rect x={30} y={88} width={100} height={62} fill="#1e1e21" />
-      <rect x={30} y={88} width={100} height={2} fill={L} opacity={0.8} />
-      <rect x={44} y={110} width={30} height={40} fill="#2e2e33" />
-      {/* Camión genérico */}
-      <rect x={84} y={124} width={50} height={20} fill="#d7d7e0" />
-      <rect x={134} y={130} width={16} height={14} fill="#b9b9c6" />
-      <circle cx={94} cy={146} r={4} fill="#111" />
-      <circle cx={142} cy={146} r={4} fill="#111" />
-      <Farola x={20} y={110} />
-      <Farola x={144} y={104} />
-      <Arbol x={8} y={142} />
+      <polygon
+        points="68,68 118,44 118,68 168,44 168,68 218,44 218,68 218,140 68,140"
+        fill="#171430"
+      />
+      <polyline
+        points="68,68 118,44 118,68 168,44 168,68 218,44 218,68"
+        stroke={LIMA}
+        strokeWidth="2.2"
+        fill="none"
+      />
+      <rect
+        x="232"
+        y="34"
+        width="20"
+        height="106"
+        rx="3"
+        fill="#201b42"
+        stroke={LILA}
+        strokeWidth="1.3"
+      />
+      <rect
+        x="88"
+        y="94"
+        width="46"
+        height="46"
+        rx="3"
+        fill="#100e22"
+        stroke={LIMA}
+        strokeWidth="1.5"
+      />
+      <rect
+        x="150"
+        y="94"
+        width="46"
+        height="46"
+        rx="3"
+        fill="#100e22"
+        stroke={LILA}
+        strokeWidth="1.4"
+      />
+      <line
+        x1="262"
+        y1="128"
+        x2="326"
+        y2="128"
+        stroke={LILA}
+        strokeWidth="1.4"
+        strokeDasharray="5 4"
+      />
+      <Punto x={288} y={54} />
     </>
   ),
   otras: (
     <>
-      <rect x={70} y={56} width={180} height={94} fill="#1f1f22" />
-      <rect x={70} y={56} width={180} height={3} fill={C} opacity={0.8} />
-      <Ventanas x={82} y={68} cols={8} filas={3} w={14} h={10} gx={7} gy={8} luz={C} semilla={4} />
-      {/* Acceso con torniquete */}
-      <rect x={140} y={114} width={40} height={36} fill="#2e2e33" />
-      <rect x={144} y={118} width={32} height={32} fill={L} opacity={0.18} />
-      <rect x={124} y={132} width={6} height={18} rx={2} fill={V} />
-      <rect x={190} y={132} width={6} height={18} rx={2} fill={V} />
-      <rect x={130} y={136} width={12} height={2} fill={L} />
-      <Arbol x={44} y={142} s={1.2} />
-      <Arbol x={276} y={142} s={1.2} />
-      <Farola x={30} y={112} color={C} />
+      <path d="M136 56 A44 36 0 0 1 224 56 Z" fill="#1c1838" stroke={LIMA} strokeWidth="2.1" />
+      <line x1="180" y1="14" x2="180" y2="20" stroke={LIMA} strokeWidth="2.2" />
+      <rect x="86" y="56" width="188" height="84" fill="#141228" stroke={LILA} strokeWidth="1.3" />
+      <g fill={LAVANDA}>
+        {[104, 132, 174, 216, 244].map((x) => (
+          <rect key={x} x={x} y="72" width="12" height="18" rx="6" />
+        ))}
+      </g>
+      <rect x="114" y="132" width="132" height="8" rx="2" fill={LIMA} fillOpacity="0.35" />
+      <Punto x={306} y={110} r={12} check />
     </>
   ),
 }
 
 export function IlustracionSector({ escena }: { escena: EscenaSector }) {
-  const id = `cielo-${escena}`
   return (
     <svg
-      className="lp-ilustracion"
-      viewBox="0 0 320 160"
-      preserveAspectRatio="xMidYMid slice"
+      className="lp-cs-dibujo"
+      viewBox="0 0 360 164"
+      fill="none"
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#231a5c" />
-          <stop offset="1" stopColor="#12121a" />
-        </linearGradient>
-      </defs>
-      <rect width={320} height={160} fill={`url(#${id})`} />
+      <rect
+        x="12"
+        y="12"
+        width="336"
+        height="140"
+        rx="14"
+        fill="#0c0a1c"
+        stroke={MORADO}
+        strokeOpacity="0.35"
+      />
       {ESCENAS[escena]}
-      <rect y={150} width={320} height={10} fill="#0b0b10" />
-      <rect y={150} width={320} height={1} fill="#ffffff" opacity={0.08} />
     </svg>
   )
 }

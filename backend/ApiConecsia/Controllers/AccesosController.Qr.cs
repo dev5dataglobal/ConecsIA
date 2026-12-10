@@ -1,5 +1,6 @@
-using ApiConecsia.Helpers;
+﻿using ApiConecsia.Helpers;
 using ApiConecsia.Services;
+using ApiConecsia.Services.Notificaciones;
 using ConecsIA.Application.DTOs;
 using ConecsIA.Application.Seguridad;
 using ConecsIA.Domain.Entities;
@@ -109,7 +110,28 @@ public sealed partial class AccesosController
                                                    }).Take(5).ToListAsync(ct);
         }
         await RegistrarValidacionAsync(evaluacion.IdAutorizacion, idSede, idPunto, carnet, dispositivo, null, ct);
+        await PublicarEscaneoAsync(evaluacion.IdAutorizacion, carnet, idPunto, ct);
         return Ok(respuesta);
+    }
+
+    /// <summary>
+    /// Evento del escaneo (ADR-038): QR activo de una visita = el visitante llegó a recepción (uno por día); QR inactivo = intento
+    /// de ingreso con su clasificación (revocado, ya utilizado, fuera de horario o sin autorización vigente).
+    /// </summary>
+    private async Task PublicarEscaneoAsync(int? idAutorizacion, CarnetDto carnet, int? idPunto, CancellationToken ct)
+    {
+        if (idAutorizacion is not int id) return;
+        var registro = await Db.Autorizaciones.AsNoTracking().SingleOrDefaultAsync(x => x.IdAutorizacion == id, ct);
+        if (registro is null) return;
+        var punto = idPunto is int p ? await Db.PuntosAcceso.AsNoTracking().Where(x => x.IdPuntoAcceso == p).Select(x => x.Nombre).SingleOrDefaultAsync(ct) : null;
+        if (carnet.Estado == "ACTIVO")
+        {
+            if (!await EsVisitaAsync(registro, ct)) return;
+            var zona = await Db.Sedes.AsNoTracking().Where(x => x.IdSede == registro.IdSede).Select(x => x.ZonaHoraria).SingleAsync(ct);
+            await PublicarRegistroAsync(CodigosEvento.VisitaLlegada, registro, $"{id}:{ReglasAutorizacion.HoraLocal(DateTime.UtcNow, zona):yyyyMMdd}", ct, new { punto });
+        }
+        else if (ClasificarQr(carnet.Motivo) is { } codigo)
+            await PublicarIntentoAsync(codigo, registro, [carnet.MotivoTexto ?? CarnetService.TextoMotivo(carnet.Motivo ?? "")], punto, ct);
     }
 
     private async Task RegistrarValidacionAsync(int? idAutorizacion, int? idSede, int? idPunto, CarnetDto carnet, string? dispositivo, string? nota, CancellationToken ct, string? resultado = null)

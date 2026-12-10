@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text;
 using ApiConecsia.Extensions;
 using ApiConecsia.Helpers;
@@ -123,6 +123,7 @@ builder.Services.Configure<SesionOptions>(builder.Configuration.GetSection("Sesi
 builder.Services.Configure<ConecsIA.Infrastructure.Services.CorreoOptions>(builder.Configuration.GetSection("Correo"));
 builder.Services.Configure<ApiConecsia.Services.QrOptions>(builder.Configuration.GetSection("Qr"));
 builder.Services.Configure<ApiConecsia.Services.OutboxOptions>(builder.Configuration.GetSection("Outbox"));
+builder.Services.Configure<ApiConecsia.Services.Notificaciones.ProgramadorNotificacionesOptions>(builder.Configuration.GetSection("Notificaciones"));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

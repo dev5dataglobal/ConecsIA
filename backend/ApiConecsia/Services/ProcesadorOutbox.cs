@@ -1,4 +1,5 @@
-using System.Text.Json;
+﻿using System.Text.Json;
+using ApiConecsia.Services.Notificaciones;
 using ConecsIA.Domain.Entities;
 using ConecsIA.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,9 @@ public sealed class OutboxOptions
 }
 
 /// <summary>Reclama lotes del outbox con <c>FOR UPDATE SKIP LOCKED</c> (varias instancias no duplican envíos) y los procesa.</summary>
-public sealed class ProcesadorOutboxLote(ConecsiaDbContext db, EnvioAccesoService envio, IOptions<OutboxOptions> opciones, ILogger<ProcesadorOutboxLote> logger)
+public sealed class ProcesadorOutboxLote(
+    ConecsiaDbContext db, EnvioAccesoService envio, MotorNotificaciones motor, EnvioNotificacionesService envioNotificaciones,
+    IOptions<OutboxOptions> opciones, ILogger<ProcesadorOutboxLote> logger)
 {
     private readonly OutboxOptions _o = opciones.Value;
 
@@ -43,10 +46,69 @@ public sealed class ProcesadorOutboxLote(ConecsiaDbContext db, EnvioAccesoServic
         return ids.Count;
     }
 
+    /// <summary>
+    /// Mensajes del motor: <c>notificaciones.evento</c> (distribuir) y <c>notificaciones.correo</c> (enviar). Un fallo reintenta con
+    /// el mismo backoff; al agotar los intentos el mensaje queda Fallido (y el envío en Error, reintentable a mano).
+    /// </summary>
+    private static long? TryLeer(string carga, string propiedad)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(carga);
+            return doc.RootElement.TryGetProperty(propiedad, out var v) && v.TryGetInt64(out var n) ? n : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private async Task ProcesarNotificacionAsync(Outbox mensaje, CancellationToken ct)
+    {
+        var org = mensaje.IdOrganizacion;
+        var idMensaje = mensaje.IdMensaje;
+        try
+        {
+            using (var doc = JsonDocument.Parse(mensaje.Carga))
+            {
+                if (mensaje.Tipo == PublicadorEventos.TipoOutboxEvento)
+                    await motor.ProcesarEventoAsync(org, doc.RootElement.GetProperty("IdEvento").GetInt64(), ct);
+                else
+                    await envioNotificaciones.EnviarAsync(org, doc.RootElement.GetProperty("IdEnvio").GetInt64(), mensaje.Intentos + 1 >= _o.MaximoIntentos, ct);
+            }
+            db.ChangeTracker.Clear();
+            using var ambito = db.PermitirEscrituraEn([org]);
+            mensaje = await db.Outbox.IgnoreQueryFilters().SingleAsync(x => x.IdMensaje == idMensaje, ct);
+            mensaje.Intentos++;
+            mensaje.Estado = "Procesado";
+            mensaje.ProcesadoEn = DateTime.UtcNow;
+            mensaje.UltimoError = null;
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            db.ChangeTracker.Clear();
+            using var ambito = db.PermitirEscrituraEn([org]);
+            mensaje = await db.Outbox.IgnoreQueryFilters().SingleAsync(x => x.IdMensaje == idMensaje, ct);
+            mensaje.Intentos++;
+            mensaje.UltimoError = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+            if (mensaje.Intentos >= _o.MaximoIntentos || ex is JsonException or KeyNotFoundException) mensaje.Estado = "Fallido";
+            else
+            {
+                mensaje.Estado = "Pendiente";
+                mensaje.DisponibleEn = DateTime.UtcNow + Espera(_o, mensaje.Intentos);
+            }
+            logger.LogWarning("Falló el mensaje {Tipo} {IdMensaje} (intento {Intentos}): {Error}", mensaje.Tipo, idMensaje, mensaje.Intentos, mensaje.UltimoError);
+            await db.SaveChangesAsync(ct);
+            if (mensaje.Estado == "Fallido" && mensaje.Tipo == PublicadorEventos.TipoOutboxEvento && TryLeer(mensaje.Carga, "IdEvento") is long idEvento)
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE public.evento_notificacion SET estado = 'Error', procesado_en = now(), resultado = {mensaje.UltimoError} WHERE id_organizacion = {org} AND id_evento = {idEvento} AND estado = 'Pendiente'", ct);
+        }
+    }
+
     private async Task ProcesarMensajeAsync(long idMensaje, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
         var mensaje = await db.Outbox.IgnoreQueryFilters().SingleAsync(x => x.IdMensaje == idMensaje, ct);
+        // Motor de notificaciones (ADR-038): eventos y correos propios, con su propio registro de estado.
+        if (mensaje.Tipo is PublicadorEventos.TipoOutboxEvento or PublicadorEventos.TipoOutboxCorreo) { await ProcesarNotificacionAsync(mensaje, ct); return; }
         using var ambito = db.PermitirEscrituraEn([mensaje.IdOrganizacion]);
         var carga = JsonSerializer.Deserialize<NotificadorAcceso.CargaOutbox>(mensaje.Carga);
         var notificacion = carga is null ? null : await db.NotificacionesAcceso.IgnoreQueryFilters()

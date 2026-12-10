@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
 relacionados: [RF-10, ADR-029, D-10, Control de accesos, Correo de acceso con QR y carnet digital]
-actualizado: 2026-12-02
+actualizado: 2026-12-10
 tags: [conecsia, modulo, registro, porteria, qr]
 ---
 
@@ -13,7 +13,10 @@ Pantalla de portería en el grupo **Gestión** del menú. Ruta `/registro`, mód
 
 ## Flujo
 
-1. **Escanear el código**: cámara (html5-qrcode) o lector físico; el campo toma el foco al abrir la pantalla.
+1. **Escanear el código**: cámara (html5-qrcode) o **carga de la imagen del QR** (captura o foto; clic o arrastrar y soltar), decodificada en el navegador con `Html5Qrcode.scanFile`. Si la imagen no trae un QR legible se avisa y no se llama al servidor. **Implementado 2026-12-10.**
+
+> [!warning] Cambio 2026-12-10
+> La carga de imagen **reemplazó** el campo de texto «Escanea aquí o pega el código» (a pedido del usuario). Con ello la pantalla deja de aceptar **lectores físicos tipo teclado** y el pegado del enlace. Si una sede usa lector físico, hay que reintroducir el campo junto a la carga de imagen.
 2. **Validar y registrar**: veredicto operativo (Puede ingresar / Está dentro / No puede ingresar / Código no reconocido), carnet, punto de acceso como chips (solo los de la sede del acceso que sirven para la acción) y **una sola acción principal**: Registrar entrada si está fuera y ACTIVO, Registrar salida si está dentro. Últimos 5 movimientos.
 3. **Personas dentro**: lista con búsqueda y filtro de sede (si hay más de una); cada fila permite **Registrar salida** (componente compartido `SalidaPersona`). Se vuelve a consultar cada 30 s.
 

@@ -1,262 +1,113 @@
-import type { NombreIcono } from '../../shared/ui/Icono'
 import type { EscenaSector } from './IlustracionSector'
 
 /**
- * Textos de la página pública. Solo describen capacidades presentes en el producto;
- * las que dependen de la habilitación por organización se indican como tales.
- * Pendiente de revisión comercial antes de publicar (ver wiki: Página pública de presentación).
+ * Textos de la página pública (diseño «experiencia espacial», 2026-12-10). Solo describen capacidades
+ * presentes en el producto; no se publican cifras, certificaciones, integraciones ni tiempos de
+ * respuesta sin respaldo. Pendiente de revisión comercial (wiki: Página pública de presentación).
  */
 
 export const SECCIONES_NAV = [
-  { id: 'como-funciona', texto: 'Cómo funciona' },
-  { id: 'servicios', texto: 'Servicios' },
-  { id: 'beneficios', texto: 'Beneficios' },
-  { id: 'contacto', texto: 'Contacto' },
+  { id: 'experiencia', texto: 'Experiencia' },
+  { id: 'para-quien', texto: 'Para quién' },
+  { id: 'dataglobal', texto: 'Dataglobal' },
 ] as const
 
-export const RETOS: { icono: NombreIcono; reto: string; respuesta: string }[] = [
+/** Los tres momentos de la narrativa al desplazarse. */
+export const MOMENTOS = [
   {
-    icono: 'documento',
-    reto: 'Accesos repartidos entre planillas, mensajes y cuadernos.',
-    respuesta: 'Autorizaciones, visitas y movimientos en un solo lugar.',
-  },
-  {
-    icono: 'autorizaciones',
-    reto: 'No es claro quién está autorizado ni hasta cuándo.',
-    respuesta: 'Cada autorización con sede, zonas, periodo y estado.',
-  },
-  {
-    icono: 'editar',
-    reto: 'Entradas y salidas anotadas a mano en la portería.',
-    respuesta: 'Registro en el punto de acceso, ligado al operador.',
-  },
-  {
-    icono: 'perfil',
-    reto: 'Sin rastro de quién solicitó o aprobó un ingreso.',
-    respuesta: 'Creador, autorizador y decisión quedan registrados.',
-  },
-  {
-    icono: 'sede',
-    reto: 'Difícil saber quién está dentro en este momento.',
-    respuesta: 'Permanencias abiertas consultables por sede.',
-  },
-]
-
-export const PASOS = [
-  {
-    titulo: 'Registra personas y organizaciones',
+    numero: '01',
+    etiqueta: 'Preautorización',
+    titulo: 'Menos filas en portería',
     texto:
-      'Un registro reutilizable por organización: buscar por documento recupera a la persona existente.',
+      'Tus anfitriones envían una invitación con código QR antes de la visita. Al llegar, el operador valida el pase y registra la entrada sin volver a capturar los datos.',
+    acento: 'lima',
   },
   {
-    titulo: 'Define autorizaciones',
-    texto: 'Sede, zonas, periodo, días, horarios y condiciones de ingreso.',
-  },
-  {
-    titulo: 'Gestiona solicitudes y aprobaciones',
-    texto: 'Cada autorización conserva quién la creó, quién la aprobó y cuándo.',
-  },
-  {
-    titulo: 'Registra entradas y salidas',
-    texto: 'El operador valida y registra el movimiento en el punto de acceso.',
-  },
-  {
-    titulo: 'Consulta actividad e historial',
-    texto: 'Quién está dentro, qué movimientos hubo y quién los registró.',
-  },
-]
-
-export const SERVICIOS: {
-  icono: NombreIcono
-  titulo: string
-  texto: string
-  opcional?: boolean
-}[] = [
-  {
-    icono: 'personas',
-    titulo: 'Personas y organizaciones',
-    texto: 'Registro de personas por organización, con búsqueda por documento y sin duplicados.',
-  },
-  {
-    icono: 'sede',
-    titulo: 'Sedes, áreas, zonas y puntos de acceso',
-    texto: 'Modela tus instalaciones y define dónde se registra cada movimiento.',
-  },
-  {
-    icono: 'autorizaciones',
-    titulo: 'Autorizaciones flexibles',
+    numero: '02',
+    etiqueta: 'Visibilidad',
+    titulo: 'Trazabilidad de cada movimiento',
     texto:
-      'Única, diaria, temporal, recurrente o permanente, según la política de tu organización.',
+      'Consulta quién está dentro, a qué sede y zona ingresó, desde qué punto de acceso, quién autorizó su ingreso y quién registró cada entrada y salida.',
+    acento: 'lila',
   },
   {
-    icono: 'visitas',
-    titulo: 'Planificación de visitas',
-    texto: 'Programa la llegada de visitantes externos y su destino dentro de la sede.',
+    numero: '03',
+    etiqueta: 'Escala',
+    titulo: 'Varias sedes, una sola base',
+    texto:
+      'Organizaciones aisladas entre sí, sedes con sus áreas, zonas y puntos de acceso, y roles con permisos configurables para cada equipo.',
+    acento: 'azul',
   },
-  {
-    icono: 'accesos',
-    titulo: 'Control de entradas y salidas',
-    texto: 'Registro en el punto de acceso vinculado a persona, sede, instante y operador.',
-  },
-  {
-    icono: 'dashboard',
-    titulo: 'Quién está dentro',
-    texto: 'Consulta las permanencias abiertas en cada instalación.',
-  },
-  {
-    icono: 'reportes',
-    titulo: 'Historial y trazabilidad',
-    texto: 'Solicitudes, aprobaciones y movimientos con su responsable y fecha.',
-  },
-  {
-    icono: 'administracion',
-    titulo: 'Multi-organización y roles',
-    texto: 'Cada organización aislada, con roles y permisos configurables por sede.',
-  },
-  {
-    icono: 'vehiculos',
-    titulo: 'Vehículos y dispositivos',
-    texto: 'Autorizaciones para vehículos y equipos asociados a personas.',
-    opcional: true,
-  },
-]
+] as const
 
-/** Ejemplos de uso descriptivos: el núcleo es común y se ajusta por configuración. */
+export type Acento = (typeof MOMENTOS)[number]['acento']
+
+/** Ejemplos de uso (PRD §1): el núcleo es común y se ajusta por configuración. */
 export const SECTORES: {
-  icono: NombreIcono
   nombre: string
   ejemplo: string
+  flujo: [string, string, string]
   escena: EscenaSector
-  acento: 'violeta' | 'lima' | 'cian'
 }[] = [
   {
-    icono: 'administracion',
     nombre: 'Empresas y centros empresariales',
+    ejemplo: 'Visitantes, proveedores y contratistas hacia áreas, torres y pisos.',
+    flujo: ['Invitación', 'Punto de acceso', 'Piso o área'],
     escena: 'empresas',
-    acento: 'violeta',
-    ejemplo: 'Visitantes, proveedores y contratistas hacia áreas y pisos.',
   },
   {
-    icono: 'sede',
     nombre: 'Conjuntos residenciales',
+    ejemplo: 'Visitas autorizadas por el residente y registradas en portería.',
+    flujo: ['Residente autoriza', 'Portería', 'Historial'],
     escena: 'residencial',
-    acento: 'lima',
-    ejemplo: 'Visitas a una unidad, registradas en portería.',
   },
   {
-    icono: 'visitas',
     nombre: 'Universidades e instituciones educativas',
-    escena: 'educacion',
-    acento: 'cian',
     ejemplo: 'Ingresos por varias sedes y puntos de acceso.',
+    flujo: ['Pase QR', 'Varias sedes', 'Quién está dentro'],
+    escena: 'educacion',
   },
   {
-    icono: 'personas',
     nombre: 'Clubes',
+    ejemplo: 'Invitados de los miembros con fecha y horario definidos.',
+    flujo: ['Invitado', 'Fecha y horario', 'Ingreso'],
     escena: 'club',
-    acento: 'violeta',
-    ejemplo: 'Invitados de miembros con fecha y horario definidos.',
   },
   {
-    icono: 'dispositivos',
     nombre: 'Coworkings',
+    ejemplo: 'Invitados de un solo día o recurrentes.',
+    flujo: ['Invitación', 'Única o recurrente', 'Registro'],
     escena: 'coworking',
-    acento: 'violeta',
-    ejemplo: 'Invitados recurrentes o de un solo día.',
   },
   {
-    icono: 'vehiculos',
     nombre: 'Parques industriales',
+    ejemplo: 'Contratistas y proveedores con acceso a zonas restringidas.',
+    flujo: ['Contratista', 'Zonas autorizadas', 'Salida registrada'],
     escena: 'industrial',
-    acento: 'lima',
-    ejemplo: 'Contratistas y proveedores por zonas restringidas.',
   },
   {
-    icono: 'accesos',
     nombre: 'Otras organizaciones',
+    ejemplo: 'Cualquier instalación que necesite controlar quién entra y quién sale.',
+    flujo: ['Autorización', 'Validación', 'Historial'],
     escena: 'otras',
-    acento: 'cian',
-    ejemplo: 'Cualquier instalación que necesite controlar quién entra.',
   },
 ]
 
-export const BENEFICIOS = [
-  {
-    titulo: 'Información centralizada',
-    texto: 'Autorizaciones, visitas y movimientos en un solo lugar.',
-  },
-  {
-    titulo: 'Claridad de autorización',
-    texto: 'Quién está autorizado, dónde y durante qué periodo.',
-  },
-  {
-    titulo: 'Registro ordenado',
-    texto: 'Cada entrada y salida queda asociada a su punto de acceso y operador.',
-  },
-  {
-    titulo: 'Seguimiento de aprobaciones',
-    texto: 'Conoce quién solicitó y quién aprobó cada autorización.',
-  },
-  { titulo: 'Historial consultable', texto: 'Revisa los movimientos pasados cuando lo necesites.' },
-  { titulo: 'Adaptable', texto: 'Varias organizaciones, sedes y zonas sobre una base común.' },
-  { titulo: 'Menos papel', texto: 'Menor dependencia de registros manuales y dispersos.' },
-]
-
-/** Datos ficticios, solo ilustrativos. */
-export const ACTIVIDAD_DEMO = [
-  {
-    iniciales: 'VI',
-    nombre: 'Visitante de ejemplo',
-    lugar: 'Recepción · Sede demo',
-    estado: 'Entrada',
-    tono: 'entrada',
-  },
-  {
-    iniciales: 'PR',
-    nombre: 'Proveedor de ejemplo',
-    lugar: 'Bodega · Sede demo',
-    estado: 'Pendiente',
-    tono: 'pendiente',
-  },
-  {
-    iniciales: 'CO',
-    nombre: 'Contratista de ejemplo',
-    lugar: 'Torre B · Sede demo',
-    estado: 'Salida',
-    tono: 'salida',
-  },
-  {
-    iniciales: 'EM',
-    nombre: 'Colaborador de ejemplo',
-    lugar: 'Portería norte · Sede demo',
-    estado: 'Aprobada',
-    tono: 'aprobada',
-  },
+/** Atributos de respaldo de la sección Dataglobal: capacidades, no cifras. */
+export const RESPALDO = [
+  { valor: 'Aislada', texto: 'Cada organización con sus datos' },
+  { valor: 'Multi-sede', texto: 'Sedes, zonas y puntos de acceso' },
+  { valor: 'Trazable', texto: 'Quién, cuándo y dónde' },
 ] as const
 
-export const PREGUNTAS = [
-  {
-    p: '¿Qué tipo de organizaciones pueden usar ConecsIA?',
-    r: 'Empresas, conjuntos residenciales, clubes, instituciones educativas, coworkings, parques industriales y otras organizaciones que necesiten gestionar accesos. Todas comparten una base común que se ajusta mediante configuración.',
-  },
-  {
-    p: '¿Se pueden gestionar varias sedes?',
-    r: 'Sí. Cada organización puede registrar varias sedes, con sus áreas, zonas y puntos de acceso, y asignar a cada usuario las sedes que le corresponden.',
-  },
-  {
-    p: '¿Qué tipos de autorización se pueden configurar?',
-    r: 'Única, diaria, temporal, recurrente y permanente, con fechas, días, horarios y zonas. Las modalidades disponibles dependen de la política de cada organización.',
-  },
-  {
-    p: '¿La plataforma registra entradas y salidas?',
-    r: 'Sí. El operador registra cada entrada y salida en el punto de acceso; la salida cierra la permanencia y ambas quedan en el historial.',
-  },
-  {
-    p: '¿Cómo puedo solicitar una presentación o más información?',
-    r: 'Escríbenos mediante el formulario de contacto de esta página y te responderemos para coordinar una presentación.',
-  },
-]
+/** Pases ficticios de la demostración del hero. */
+export const PASES_DEMO = [
+  { nombre: 'Visitante de ejemplo', destino: 'Torre A', punto: 'Torniquete 01 · Sede central' },
+  { nombre: 'Contratista de ejemplo', destino: 'Bodega 2', punto: 'Acceso norte · Planta' },
+  { nombre: 'Invitada de ejemplo', destino: 'Piso 12', punto: 'Recepción · Lobby' },
+] as const
 
+/** Catálogo cerrado que valida el backend (ContactoDto). */
 export const TIPOS_ORGANIZACION = [
   'Empresa o centro empresarial',
   'Conjunto residencial',
@@ -266,3 +117,11 @@ export const TIPOS_ORGANIZACION = [
   'Parque industrial',
   'Otra',
 ]
+
+/** Motivo de la solicitud: viaja al inicio del mensaje (el backend no tiene campo propio). */
+export const TIPOS_SOLICITUD = [
+  'Adquirir ConecsIA',
+  'Demostración personalizada',
+  'Otra consulta',
+] as const
+export type TipoSolicitud = (typeof TIPOS_SOLICITUD)[number]

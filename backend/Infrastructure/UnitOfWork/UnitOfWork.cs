@@ -1,4 +1,4 @@
-using ConecsIA.Application.Interfaces.Repositories;
+﻿using ConecsIA.Application.Interfaces.Repositories;
 using ConecsIA.Infrastructure.Data;
 using ConecsIA.Infrastructure.Repositories;
 
@@ -30,7 +30,6 @@ public class UnitOfWork : IUnitOfWork
     private IModuloRepository? _moduloRepository;
     private IMovimientoAccesoRepository? _movimientoAccesoRepository;
     private INotificacionRepository? _notificacionRepository;
-    private INotificacionDestinatarioRepository? _notificacionDestinatarioRepository;
     private IOrganizacionRepository? _organizacionRepository;
     private IOrganizacionModuloRepository? _organizacionModuloRepository;
     private IOutboxRepository? _outboxRepository;
@@ -347,19 +346,6 @@ public class UnitOfWork : IUnitOfWork
             }
 
             return _notificacionRepository;
-        }
-    }
-
-    public INotificacionDestinatarioRepository NotificacionDestinatarioRepository
-    {
-        get
-        {
-            if (_notificacionDestinatarioRepository == null)
-            {
-                _notificacionDestinatarioRepository = new NotificacionDestinatarioRepository(_context);
-            }
-
-            return _notificacionDestinatarioRepository;
         }
     }
 

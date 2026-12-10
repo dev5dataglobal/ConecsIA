@@ -8,7 +8,7 @@ const central = () => document.querySelector('[data-central] h3')?.textContent
 
 describe('CarruselSectores', () => {
   it('cicla entre el último y el primero con botones, indicadores y teclado', async () => {
-    render(<CarruselSectores />)
+    render(<CarruselSectores inicial={0} />)
     const u = userEvent.setup()
     const n = SECTORES.length
     expect(central()).toBe(SECTORES[0]!.nombre)
@@ -35,7 +35,7 @@ describe('CarruselSectores', () => {
   })
 
   it('solo la tarjeta activa queda expuesta a tecnologías de asistencia', () => {
-    render(<CarruselSectores />)
+    render(<CarruselSectores inicial={0} />)
     expect(document.querySelectorAll('.lp-cs-tarjeta:not([aria-hidden])')).toHaveLength(1)
     expect(screen.getByText('Seleccionado')).toBeInTheDocument()
   })

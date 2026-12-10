@@ -1,6 +1,7 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using ApiConecsia.Helpers;
 using ApiConecsia.Services;
+using ApiConecsia.Services.Notificaciones;
 using ApiConecsia.Validators;
 using ConecsIA.Application.DTOs;
 using ConecsIA.Application.Interfaces;
@@ -31,7 +32,8 @@ public sealed partial class AccesosController(
     IModuloAccesoService accesos,
     NotificadorAcceso notificador,
     CarnetService carnets,
-    InvitacionesService invitaciones) : AdministracionControllerBase(db, organizationContext, accesos)
+    InvitacionesService invitaciones,
+    ApiConecsia.Services.Notificaciones.PublicadorEventos eventos) : AdministracionControllerBase(db, organizationContext, accesos)
 {
     private const string Entidad = "Autorizacion";
     private const string EntidadObjeto = "AutorizacionObjeto";
@@ -243,6 +245,13 @@ public sealed partial class AccesosController(
             Auditar(OrganizacionActiva, "CrearInvitacion", EntidadInvitacion, registro.IdAutorizacion.ToString(), null,
                 new { invitacion.IdInvitacion, invitacion.Estado, Correo = EnmascararCorreo(invitacion.CorreoDestino) });
         }
+        // Motor de notificaciones (ADR-038): mismo commit que el registro (si se revierte, no hay evento).
+        var clave = registro.IdAutorizacion.ToString();
+        if (categoria.ExigeInvitacion) await PublicarRegistroAsync(CodigosEvento.InvitacionCreada, registro, clave, ct);
+        await PublicarRegistroAsync(categoria.ExigeInvitacion
+            ? (automatico ? CodigosEvento.VisitaAprobada : CodigosEvento.VisitaPendiente)
+            : (automatico ? CodigosEvento.AutorizacionAprobada : CodigosEvento.AutorizacionSolicitada), registro, clave, ct);
+        foreach (var objeto in objetos.Where(x => x.Estado == Pendiente)) await PublicarObjetoAsync(CodigoObjeto(objeto, "Solicitar"), objeto, ct);
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return Created($"/api/accesos/{registro.IdAutorizacion}", (await ProyectarAsync([registro.IdAutorizacion], detalle: true, ct)).Single());
@@ -344,6 +353,15 @@ public sealed partial class AccesosController(
             && await invitaciones.CancelarPorRegistroAsync(registro, accion, motivo, registro.IdUsuarioDecide!.Value, ct);
         if (accion == "Aprobar") await notificador.EncolarAsync(registro, NotificadorAcceso.Aprobado, registro.IdUsuarioDecide, ct);
         else if (accion is "Revocar" or "Cancelar") await notificador.ProcesarBajaAsync(registro, accion, registro.IdUsuarioDecide, ct, avisar: !conInvitacion);
+        var esVisita = await EsVisitaAsync(registro, ct);
+        var codigoEvento = accion switch
+        {
+            "Aprobar" => esVisita ? CodigosEvento.VisitaAprobada : CodigosEvento.AutorizacionAprobada,
+            "Rechazar" => esVisita ? CodigosEvento.VisitaRechazada : CodigosEvento.AutorizacionRechazada,
+            "Revocar" => CodigosEvento.AutorizacionRevocada,
+            _ => null,
+        };
+        if (codigoEvento is not null) await PublicarRegistroAsync(codigoEvento, registro, id.ToString(), ct, motivo is null ? null : new { motivo });
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return Ok((await ProyectarAsync([id], detalle: true, ct)).Single());
@@ -479,6 +497,7 @@ public sealed partial class AccesosController(
         RegistrarTransicionObjeto(objeto, null, anterior is null ? Limpiar(motivo) : $"Reenvío de la solicitud revocada #{anterior.IdAutorizacionObjeto}.{(Limpiar(motivo) is { } m ? " " + m : "")}");
         Auditar(OrganizacionActiva, anterior is null ? "Solicitar" : "Reenviar", EntidadObjeto, objeto.IdAutorizacionObjeto.ToString(),
             anterior is null ? null : ResumenObjeto(anterior), ResumenObjeto(objeto));
+        await PublicarObjetoAsync(CodigoObjeto(objeto, "Solicitar"), objeto, ct);
         await Db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return (objeto, null);
@@ -509,6 +528,7 @@ public sealed partial class AccesosController(
         objeto.DecididoEn = DateTime.UtcNow;
         RegistrarTransicionObjeto(objeto, estadoAnterior, motivo);
         Auditar(OrganizacionActiva, accion, EntidadObjeto, objeto.IdAutorizacionObjeto.ToString(), anterior, ResumenObjeto(objeto));
+        await using var transaccion = await Db.Database.BeginTransactionAsync(ct);
         try
         {
             await Db.SaveChangesAsync(ct); // xmin como token de concurrencia (ADR-026).
@@ -518,6 +538,9 @@ public sealed partial class AccesosController(
             Db.ChangeTracker.Clear();
             return Conflicto("Otro usuario decidió esta solicitud al mismo tiempo. Consulta su estado actual.");
         }
+        // Evento al motor en la misma transacción que la decisión (ADR-038).
+        await PublicarObjetoAsync(CodigoObjeto(objeto, accion), objeto, ct, motivo);
+        await transaccion.CommitAsync(ct);
         return null;
     }
 

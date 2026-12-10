@@ -1,4 +1,4 @@
-namespace ConecsIA.Application.Interfaces;
+﻿namespace ConecsIA.Application.Interfaces;
 
 /// <summary>Imagen incrustada en el HTML (se referencia con <c>cid:ContentId</c>).</summary>
 public sealed record ImagenInline(string ContentId, byte[] Contenido, string TipoContenido);
@@ -19,4 +19,11 @@ public interface IEnviadorCorreo
     /// <summary>Envía un mensaje con imágenes inline y remitente opcional. Por defecto delega en la forma simple (sin imágenes).</summary>
     Task EnviarAsync(MensajeCorreo mensaje, CancellationToken cancellationToken = default) =>
         EnviarAsync(mensaje.Destinatario, mensaje.Asunto, mensaje.CuerpoTexto, mensaje.CuerpoHtml, cancellationToken);
+
+    /// <summary>Envía y devuelve la respuesta del proveedor si la conoce (null si no). Por defecto delega en <see cref="EnviarAsync(MensajeCorreo, CancellationToken)"/>.</summary>
+    async Task<string?> EnviarConRespuestaAsync(MensajeCorreo mensaje, CancellationToken cancellationToken = default)
+    {
+        await EnviarAsync(mensaje, cancellationToken);
+        return null;
+    }
 }

@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
 relacionados: [D-47, ADR-015]
-actualizado: 2026-10-30
+actualizado: 2026-12-10
 tags: [conecsia, frontend, landing]
 ---
 
@@ -67,7 +67,60 @@ Landing comercial sin autenticación que explica ConecsIA y recoge contactos de 
 - `restaurarSesion()` llama a la API al cargar cualquier ruta; sin API aparece un 502 en consola, sin efecto en la página.
 - `/` muestra la presentación a visitantes sin sesión y redirige a `/dashboard` con sesión (2026-10-30). `/presentacion` sigue disponible siempre.
 
-## Rediseño visual (2026-10-30)
+## Rediseño «experiencia espacial» (2026-12-10)
+
+**Implementado y verificado** (Vitest 9/9, `tsc -b`, `oxlint` sin avisos nuevos, build; capturas en Chrome headless a 375, 768 y 1440 px: sin desbordamiento horizontal, WebGL activo, sin errores de consola salvo `favicon.ico` 404). Reemplaza la composición anterior (secciones v2 de abajo, ahora **obsoletas**).
+
+Fuente: diseño HTML entregado por el usuario el 2026-12-10 (no se copió a `fuentes/raw/`; es una maqueta, no una fuente funcional).
+
+| Escena | Implementación |
+|---|---|
+| Fondo | Núcleo 3D (three.js 0.180, **carga diferida**: chunk `universo-*.js`, 124 kB gz, solo en esta página): icosaedro, corazón lima, anillos, partículas y esferas periféricas. En la apertura acompaña al pase; después se aparta al borde y se atenúa (≈42 %) para no tapar texto; en móvil/tableta queda arriba y tenue. Pausa con la pestaña oculta; sin WebGL o en pruebas queda la viñeta estática |
+| Cursor | Halo con estela morado→lima sobre elementos interactivos. **Ajuste:** acompaña al cursor nativo (el diseño lo ocultaba); solo con puntero fino y sin movimiento reducido; el bucle se detiene en reposo |
+| Encabezado | Flotante; se vuelve translúcido al desplazarse. «Iniciar sesión» enlaza a `/ingresar` (el login real; **no** se implementó el modal falso del diseño). **Ajuste:** menú hamburguesa < 1024 px; «Comunícate» como botón solo ≥ 640 px |
+| Apertura | Titular, CTA «Adquirir ConecsIA» (abre el contacto con ese motivo) y pase de ingreso con muescas reales (máscara CSS) y láser sobre el QR. «Validar pase en vivo» es una **demostración local** (sin API): onda sonar, pulso del núcleo y registro con la hora actual y punto ficticio |
+| Narrativa | Tres momentos 01–03 alternados (izquierda/derecha en escritorio, apilados en móvil) |
+| Para quién | Carrusel 3D (rotateY/translateZ por desfase circular), 7 sectores del PRD con diagrama SVG y flujo de 3 pasos; tiñe el núcleo; teclado, deslizar, puntos y flechas; solo la tarjeta activa expuesta a lectores |
+| Dataglobal | Sello, titular y tres atributos; CTA lima y enlace a iniciar sesión |
+| Contacto | Botón flotante + panel `role="dialog"` (no modal) conectado a `POST /api/publico/contactos`: nombre, organización, correo, tipo de organización (catálogo del backend), tipo de solicitud y mensaje. Esc cierra y devuelve el foco. Éxito solo con 202 |
+
+### Contenido ajustado frente al diseño (regla: no publicar afirmaciones sin respaldo)
+
+| En el diseño | Publicado | Motivo |
+|---|---|---|
+| «< 0.4s lectura», «0.28s» | Hora y punto de la entrada de demostración | Cifra de rendimiento no medida |
+| «99.9% disponibilidad», «+1M accesos trazados» | Aislada · Multi-sede · Trazable | Cifras sin respaldo |
+| «Inicio de sesión único con Microsoft Entra ID», «analítica ejecutiva» | Organizaciones aisladas, sedes/zonas/puntos y roles configurables | No implementado |
+| «Cifrado E2E», «Canal cifrado CNX-01» | «Demostración · datos de ejemplo» | Afirmación de seguridad falsa |
+| «Sistema de tickets», número de radicado aleatorio, «Respuesta < 2h» | «Solicitud recibida», sin número; «Te responderemos al correo que indiques» | El backend devuelve 202 sin cuerpo; no hay sistema de tickets ni SLA |
+| Hospitales, entidades públicas, centros logísticos «ARL, vehículos y carga» | Los 7 sectores del PRD | Validación ARL/carga no existe |
+| Nombres realistas (Valeria Mendoza…) | «Visitante/Contratista/Invitada de ejemplo» | Regla de datos ficticios de la landing |
+| Modal de inicio de sesión simulado | Enlace a `/ingresar` | El login real se conserva |
+
+> [!note] Motivo de la solicitud
+> El backend no tiene campo para «tipo de solicitud»: viaja como prefijo del mensaje (`[Demostración personalizada] …`). Teléfono y número de sedes (opcionales) no se piden en el widget. Si comercial necesita filtrar por motivo, añadir el campo a `SolicitudContactoEntrada` (relacionado con D-47).
+
+> [!warning] Secciones retiradas
+> El diseño no incluye «El reto», «Cómo funciona», «Servicios», «Beneficios», «Así se ve» ni FAQ; se eliminaron sus componentes (recuperables desde git, commit 24abca2). Confirmar con comercial si alguna debe volver.
+
+### Archivos (2026-12-10)
+
+- `frontend/src/features/presentacion/PresentacionPage.tsx` — encabezado, apertura, narrativa, para quién, Dataglobal, pie.
+- `Ambiente.tsx` (fondo 3D y cursor), `universo.ts` (escena three.js), `universoBus.ts` (pulso/tinte), `efectos.ts` (aparición al desplazarse, botones magnéticos).
+- `PaseDemo.tsx` + `estadoPase.ts` — pase y su demostración.
+- `CarruselSectores.tsx`, `IlustracionSector.tsx` — carrusel 3D y diagramas.
+- `WidgetContacto.tsx` — contacto flotante (reemplaza `FormularioContacto.tsx`).
+- `contenido.ts`, `contacto.ts` (sin cambios de lógica), `presentacion.css` (reescrito, prefijo `lp-`).
+- `frontend/index.html` — fuente Plus Jakarta Sans 600–800 para titulares.
+- `frontend/package.json` — dependencia `three@^0.180.0` y `@types/three`.
+- Pruebas: `PresentacionPage.test.tsx` (7: apertura, raíz, widget válido/inválido con motivo, fallo 500 + Escape, demo del pase sin API) y `CarruselSectores.test.tsx` (2).
+
+> [!todo] Pendiente
+> - Revisión comercial de textos y de la marca «Dataglobal» (el diseño la escribe así; antes se usaba «DataGlobal»).
+> - Revisión visual del usuario en navegador real y en un teléfono (las capturas fueron con SwiftShader).
+> - Favicon del sitio (404).
+
+## Rediseño visual (2026-10-30) — obsoleto desde 2026-12-10
 
 **Implementado y verificado** en navegador (800 px, tableta 768 px, móvil 375 px; sin scroll horizontal, sin errores de consola).
 

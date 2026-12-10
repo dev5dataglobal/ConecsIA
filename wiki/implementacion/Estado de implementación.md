@@ -1,9 +1,33 @@
 ---
 tipo: implementacion
 estado: implementado
-actualizado: 2026-12-07
+actualizado: 2026-12-10
 tags: [conecsia]
 ---
+
+## Alertas y notificaciones: categoría paginada y plantilla dentro de cada notificación — 2026-12-10
+- Rama `feature/alertas-notificaciones`, **sin commit**. Detalle en [[Alertas y notificaciones]] («Experiencia de configuración»). Pendiente D-94.
+- **Backend:** `ConfiguracionNotificacionesController.EventosPaginados` (`GET …/eventos/pagina`), `EventoCatalogoDto.AsuntoDefecto/CuerpoDefecto`, `PaginaEventosDto`, `VariablePlantilla.Etiqueta/Grupo` (+`GruposVariable`) expuestos en `/opciones`. Migración de datos `20261210194526_TextosEstandarNotificaciones` (textos estándar por evento; `Down` restaura el genérico).
+- **Frontend:** `NotificacionesSeccion.tsx` reescrito (2 pestañas: Qué se notifica · Historial; tabla paginada de 7 por categoría; modal de 2 secciones). `apiNotificaciones.ts` (+`consultarEventosPagina`). Se eliminó `plantillasSugeridas.ts` (textos y etiquetas fijos en el frontend).
+- **Verificado:** backend `NotificacionesTests` **14/14** (PostgreSQL real; 2 nuevas: paginación por categoría con conteos y aislamiento de permiso; textos estándar válidos y sin variables obligatorias que puedan faltar). Frontend Vitest **114/114** (4 pruebas de la sección: paginación de 7 y reinicio por categoría, interruptor, guardar notificación + plantilla en orden crear→revisar→activar→asociar, plantilla con errores bloquea y correo apagado no exige plantilla), `tsc -b`, `oxlint`. **Sin recorrido en navegador.**
+
+## Alertas y notificaciones: configuración simplificada y plantillas claras — 2026-12-10
+- Rama `feature/alertas-notificaciones`, **sin commit**. Solo frontend; sin cambios de API, base de datos ni reglas. Detalle en [[Alertas y notificaciones]] (sección «Experiencia de configuración»).
+- Archivos: `administracion/NotificacionesSeccion.tsx` (reescrito), `notificaciones/plantillasSugeridas.ts` (nuevo), `notificaciones/notificaciones.css`, `administracion/NotificacionesSeccion.test.tsx` (+2 pruebas: interruptor en la tabla conserva la configuración; plantilla nueva con texto sugerido, dato sensible bloqueado en el asunto, vista previa en vivo y orden guardar → revisar → activar → asociar).
+- Verificado: Vitest completo **113/113**, `tsc -b` sin errores, `oxlint` sin avisos en los archivos tocados. **No verificado** en navegador (sin servidor de desarrollo con estos cambios).
+
+## Simplificación de tablas y espaciado — 2026-12-10
+- Rama `feature/alertas-notificaciones`, **sin commit**. Solo frontend; no cambia reglas de negocio ni API. Detalle en [[Sistema visual]].
+- Archivos: `control-accesos/ControlAccesosPage.tsx`, `formato.ts` (+`formato.test.ts`), `controlAccesos.css`, `administracion/administracion.css`, `MarcaSeccion.tsx`, `carnet/carnet.css`.
+- Verificado: `tsc -b` sin errores; Vitest control-accesos, administración y objetos-acceso **40/40** (3 pruebas nuevas). **No verificado** en navegador.
+
+## Alertas y notificaciones centralizadas (RF-21/RF-22) — 2026-12-07
+- Rama `feature/alertas-notificaciones` (creada desde `feat/rediseno-unslop`), **sin commit**. Decisión: [[ADR-038 Motor centralizado de alertas y notificaciones]]; análisis: [[Arquitectura de alertas y notificaciones - propuesta]]; pendientes D-84..D-93. Página: [[Alertas y notificaciones]].
+- **Backend.** Nuevos en `ApiConecsia/Services/Notificaciones/`: `PublicadorEventos`, `MotorNotificaciones`, `ContextoEventos`, `EnvioNotificacionesService`, `ProgramadorNotificaciones`, `ReglasNotificacion`. Controladores `NotificacionesController`, `AlertasController`, `ConfiguracionNotificacionesController`, `AccesosController.Notificaciones.cs` (publicación). Plantillas `Notificacion.html/txt.scriban`. DTO `NotificacionesDto.cs`. Entidades `EventoNotificacion.cs` (catálogo, configuración, evento, vínculo, envío, intento) y rediseño de `Alerta`, `AlertaTransicion`, `Notificacion`, `PlantillaNotificacion` (+versión). Modificados: `AccesosController` (crear, decidir, objetos), `.Movimientos` (denegación, entrada, salida), `.Qr` (escaneo), `ProcesadorOutbox` (despacho por tipo), `IEnviadorCorreo`/`SmtpEnviadorCorreo` (respuesta del proveedor), `CodigosModulo.ConfigNotificaciones`, DI y `Program.cs` (sección `Notificaciones`). Eliminados (scaffold sin uso): `NotificacionDestinatario` y sus DTO/repositorio, DTO/mapeos genéricos de alerta/notificación/plantilla.
+- **Base de datos.** Migración `20261207204120_AlertasNotificacionesCentralizadas`: 7 tablas nuevas, rediseño de `alerta`, `alerta_transicion`, `notificacion`, `plantilla_notificacion`, eliminación de `notificacion_destinatario`, CHECKs, índices únicos, FKs compuestas, catálogo de 26 eventos, módulo `config_notificaciones` (concedido a roles con Organizaciones·Editar), ruta `/alertas` del módulo `alertas`, 4 triggers de inmutabilidad. Se detiene si las tablas esbozadas tuvieran datos. **No aplicada** en `conecsia` de Docker (pendiente de autorización del usuario, con respaldo previo).
+- **Frontend.** `features/notificaciones/` (API, `CentroNotificaciones` en la campana, CSS), `features/alertas/AlertasPage.tsx` (ruta `/alertas`), `administracion/NotificacionesSeccion.tsx` (sección «Alertas y notificaciones»: eventos, plantillas con vista previa, envíos, historial). `navegacion.ts` marca `/alertas` como implementada.
+- **Verificado 2026-12-07:** `NotificacionesTests` 12/12 (PostgreSQL real). Regresión backend completa 203 pruebas: 6 fallos corregidos o explicados (ver [[log]]) y reejecución de las clases afectadas 45/45. Frontend: Vitest 109/109 (`--maxWorkers=2`), `tsc -b` sin errores, `oxlint` sin avisos nuevos.
+- **No verificado:** recorrido manual en navegador; render del correo en clientes reales; ejecución con varias instancias simultáneas (cubierta por diseño: `SKIP LOCKED`, toma condicional, candado consultivo y claves únicas).
 
 ## Preautorizaciones e invitaciones (RF-12) — 2026-12-07
 - Rama `feat/rediseno-unslop`, **sin commit**. Solicitud del usuario «Desarrollo RF-12». Decisión: [[ADR-037 Preautorizaciones e invitaciones]]; pendientes D-77..D-83. Página: [[Preautorizaciones e invitaciones]].

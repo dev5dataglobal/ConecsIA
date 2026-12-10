@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -180,6 +180,8 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
         var id = await CrearRegistroAsync(admin, await PersonaAsync(admin), _catVisitante, modalidad);
         await Aprobar(admin, id);
         await Esperar(() => _correo.Cantidad >= 1);
+        // El correo sale antes de guardar el token emitido: se espera a que quede persistido para consultar el carnet.
+        await EsperarEstadoAsync(id, "Enviado");
         return (admin, id, TokenDe(_correo.Enviados[0]));
     }
 
@@ -248,7 +250,8 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
 
         Assert.Equal("Fallido", await api.ScalarAsync<string>("SELECT estado FROM notificacion_acceso WHERE id_autorizacion = @p0", id));
         Assert.Contains("correo", await api.ScalarAsync<string>("SELECT ultimo_error FROM notificacion_acceso WHERE id_autorizacion = @p0", id));
-        Assert.Equal(0, await api.ScalarAsync<long>("SELECT count(*) FROM outbox WHERE id_organizacion = @p0", _orgA));
+        // Solo cuenta el correo de acceso: los eventos del motor de notificaciones (ADR-038) usan el mismo outbox con otro tipo.
+        Assert.Equal(0, await api.ScalarAsync<long>("SELECT count(*) FROM outbox WHERE id_organizacion = @p0 AND tipo = 'acceso.correo'", _orgA));
     }
 
     // ---------- Carnet público ----------
@@ -359,6 +362,7 @@ public sealed class CorreoQrCarnetTests(ApiFactory api) : IClassFixture<ApiFacto
         Assert.Equal("Revocado", (await Carnet(Anonimo(), anterior)).GetProperty("motivo").GetString());
 
         await Esperar(() => _correo.Cantidad >= 2);
+        await EsperarEstadoAsync(id, "Enviado");
         var nuevo = TokenDe(_correo.Enviados[1]);
         Assert.NotEqual(anterior, nuevo);
         Assert.Equal("ACTIVO", (await Carnet(Anonimo(), nuevo)).GetProperty("estado").GetString());

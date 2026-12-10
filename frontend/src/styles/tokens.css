@@ -70,9 +70,10 @@
   --ui-exito-texto: #2f4a00;
   --ui-aviso-tenue: #fff3d6;
   --ui-aviso-texto: #7a4f00;
-  --ui-rojo: #d1435b;
-  --ui-rojo-tenue: #fdecef;
-  --ui-rojo-texto: #a21f38;
+  --ui-rojo: #e53935;       /* rojo semántico oficial: acciones destructivas (revocar, eliminar) */
+  --ui-rojo-hover: #c62828;
+  --ui-rojo-tenue: #ffebee;
+  --ui-rojo-texto: #c62828; /* AA sobre blanco y sobre --ui-rojo-tenue */
   --ui-info-tenue: #e6f1ff;
   --ui-info-texto: #174f9c;
   --ui-neutro-tenue: #eceaf4;
@@ -92,12 +93,24 @@
   --ui-dur-menu: 180ms;
   --ui-dur-entrada: 360ms;
   --ui-degradado-marca: linear-gradient(135deg, #7b66ea 0%, var(--marca-morado) 45%, var(--marca-morado-hondo) 100%);
-  --ui-degradado-banner: linear-gradient(118deg, #4a37c4 0%, var(--marca-morado) 38%, #3b2aa6 72%, #2e2087 100%);
+  --ui-degradado-banner: linear-gradient(118deg, var(--marca-morado) 0%, #4b39b5 100%); /* banner de módulo (2026-12-10) */
   --ui-degradado-lateral: linear-gradient(180deg, #33258a 0%, var(--marca-noche) 55%, var(--marca-noche-2) 100%);
   /* Halo de marca para un único momento por pantalla (banner, hero): violeta arriba, lima abajo. */
   --ui-halo-marca:
     radial-gradient(60% 90% at 88% 0%, rgb(156 139 231 / 0.45), transparent 70%),
     radial-gradient(40% 70% at 0% 110%, rgb(213 243 121 / 0.16), transparent 70%);
+
+  /* Botones por función (2026-12-10): crear/guardar = lima · editar/configurar = morado ·
+     revocar/eliminar = rojo · cancelar/cerrar = blanco con borde gris. */
+  --ui-radio-boton: 8px;
+  --ui-boton-crear: var(--marca-lima);
+  --ui-boton-crear-hover: #c6e85f;
+  --ui-boton-crear-texto: var(--marca-negro);
+  --ui-boton-editar: var(--marca-morado);
+  --ui-boton-editar-hover: var(--marca-morado-hover);
+  --ui-boton-editar-texto: var(--marca-blanco);
+  --ui-boton-neutro-borde: var(--marca-gris);
+  --ui-boton-neutro-hover: var(--marca-gris-claro);
 
   /* Tipografía */
   --ui-fuente: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

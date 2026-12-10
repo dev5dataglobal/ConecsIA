@@ -1,4 +1,4 @@
-using ConecsIA.Domain.Entities;
+﻿using ConecsIA.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using ConecsIA.Application.Interfaces;
 using System.Linq.Expressions;
@@ -74,7 +74,13 @@ public sealed class ConecsiaDbContext(
     public DbSet<AlertaTransicion> AlertasTransiciones => Set<AlertaTransicion>();
     public DbSet<PlantillaNotificacion> PlantillasNotificacion => Set<PlantillaNotificacion>();
     public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
-    public DbSet<NotificacionDestinatario> NotificacionesDestinatarios => Set<NotificacionDestinatario>();
+    public DbSet<PlantillaNotificacionVersion> PlantillasNotificacionVersiones => Set<PlantillaNotificacionVersion>();
+    public DbSet<EventoCatalogo> EventosCatalogo => Set<EventoCatalogo>();
+    public DbSet<EventoConfiguracion> EventosConfiguracion => Set<EventoConfiguracion>();
+    public DbSet<EventoNotificacion> EventosNotificacion => Set<EventoNotificacion>();
+    public DbSet<NotificacionEvento> NotificacionesEventos => Set<NotificacionEvento>();
+    public DbSet<EnvioCorreo> EnviosCorreo => Set<EnvioCorreo>();
+    public DbSet<EnvioCorreoIntento> EnviosCorreoIntentos => Set<EnvioCorreoIntento>();
     public DbSet<Outbox> Outbox => Set<Outbox>();
     public DbSet<Auditoria> Auditorias => Set<Auditoria>();
     public DbSet<AppModulo> AppModulos => Set<AppModulo>();

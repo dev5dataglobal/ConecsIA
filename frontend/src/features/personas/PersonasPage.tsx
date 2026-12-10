@@ -436,7 +436,7 @@ function PersonaDetalleDialogo({ idPersona, catalogos, onClose, onEditar, onGest
           {p && puedeGestionar && p.activo && (
             <button type="button" className="ad-boton-sec pe-boton-gestionar" onClick={() => onGestionarAcceso(p.idPersona)}><Icono nombre="accesos" /> Gestionar acceso</button>
           )}
-          {p && acciones.editar && <button type="button" className="ad-boton pe-boton-editar" onClick={() => onEditar({ ...p, telefonoPrincipal: null })}>Editar datos</button>}
+          {p && acciones.editar && <button type="button" className="ad-boton-editar pe-boton-editar" onClick={() => onEditar({ ...p, telefonoPrincipal: null })}>Editar datos</button>}
         </>
       )}>
       <EstadoConsulta loading={detalle.isLoading} error={detalle.error} empty={false} vacio="" />

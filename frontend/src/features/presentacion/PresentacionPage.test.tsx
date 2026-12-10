@@ -14,52 +14,91 @@ describe('PresentacionPage', { timeout: 20000 }, () => {
   it('se abre sin sesión y enlaza al inicio de sesión', async () => {
     abrir()
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Cada acceso bajo control/ }),
+      await screen.findByRole('heading', { level: 1, name: /Gestiona cada acceso/ }),
     ).toBeInTheDocument()
   })
 
   it('la raíz muestra la presentación a visitantes sin sesión', async () => {
     abrir('/')
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Cada acceso bajo control/ }),
+      await screen.findByRole('heading', { level: 1, name: /Gestiona cada acceso/ }),
     ).toBeInTheDocument()
     for (const a of screen.getAllByRole('link', { name: 'Iniciar sesión' }))
       expect(a).toHaveAttribute('href', '/ingresar')
   })
 
-  it('valida el formulario y envía al endpoint público', async () => {
+  it('valida el formulario del widget y envía al endpoint público con el motivo', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 202 }))
     abrir()
     const u = userEvent.setup()
-    await u.click(screen.getByRole('button', { name: /Enviar solicitud/ }))
-    expect(screen.getByLabelText('Nombre de la organización')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    )
-    expect(screen.getByLabelText('Nombre de la organización')).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: /Adquirir ConecsIA/ }))
+    expect(screen.getByRole('dialog', { name: 'Comunícate con nosotros' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Tipo de solicitud')).toHaveValue('Adquirir ConecsIA')
 
-    await u.type(screen.getByLabelText('Nombre de la organización'), 'Organización demo')
-    await u.type(screen.getByLabelText('Persona de contacto'), 'Persona demo')
+    await u.click(screen.getByRole('button', { name: /Enviar solicitud/ }))
+    expect(screen.getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Nombre')).toHaveFocus()
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await u.type(screen.getByLabelText('Nombre'), 'Persona demo')
+    await u.type(screen.getByLabelText('Organización'), 'Organización demo')
     await u.type(screen.getByLabelText('Correo electrónico'), 'demo@ejemplo.test')
     await u.selectOptions(screen.getByLabelText('Tipo de organización'), 'Coworking')
-    await u.type(
-      screen.getByLabelText('¿Qué necesitas gestionar?'),
-      'Controlar visitas en dos sedes.',
-    )
+    await u.selectOptions(screen.getByLabelText('Tipo de solicitud'), 'Demostración personalizada')
+    await u.type(screen.getByLabelText('Mensaje'), 'Controlar visitas en dos sedes.')
     await u.click(screen.getByRole('button', { name: /Enviar solicitud/ }))
 
-    expect(await screen.findByText('Recibimos tu mensaje')).toBeInTheDocument()
+    expect(await screen.findByText('¡Gracias por escribirnos!')).toBeInTheDocument()
     const [url, init] = fetchSpy.mock.calls[0]!
     expect(url).toBe('/api/publico/contactos')
     expect(JSON.parse(String(init?.body))).toMatchObject({
       organizacion: 'Organización demo',
+      nombre: 'Persona demo',
       tipoOrganizacion: 'Coworking',
+      mensaje: '[Demostración personalizada] Controlar visitas en dos sedes.',
+      telefono: null,
       numeroSedes: null,
       sitioWeb: null,
     })
     fetchSpy.mockRestore()
+  })
+
+  it('no da el envío por hecho si el servidor falla y cierra el panel con Escape', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 500 }))
+    abrir()
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Abrir formulario de contacto' }))
+    await u.type(screen.getByLabelText('Nombre'), 'Persona demo')
+    await u.type(screen.getByLabelText('Organización'), 'Organización demo')
+    await u.type(screen.getByLabelText('Correo electrónico'), 'demo@ejemplo.test')
+    await u.selectOptions(screen.getByLabelText('Tipo de organización'), 'Club')
+    await u.type(screen.getByLabelText('Mensaje'), 'Necesito información.')
+    await u.click(screen.getByRole('button', { name: /Enviar solicitud/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('no se ha enviado')
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Persona demo')
+
+    await u.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir formulario de contacto' })).toHaveFocus()
+    fetchSpy.mockRestore()
+  })
+
+  it('la demostración del pase registra una entrada ficticia sin llamar a la API', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    abrir()
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Validar pase en vivo' }))
+    expect(await screen.findByText('Acceso concedido', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByText(/Entrada registrada · Torniquete 01/)).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining('/api/accesos'),
+      expect.anything(),
+    )
   })
 })
 

@@ -43,8 +43,7 @@
 /* Botón «Gestionar acceso» (lleva a Control de accesos) */
 .pe-gestionar { margin-right: 0.25rem; white-space: nowrap; }
 
-/* Acciones del detalle: el primario (Editar) usa el morado de .ad-boton; el resto son secundarios neutros. */
-.pe-boton-editar { background: var(--ui-violeta); }
+/* Acciones del detalle: «Editar datos» usa .ad-boton-editar (morado); el resto son secundarios neutros. */
 .pe-boton-gestionar svg { color: var(--ui-violeta); }
 .pe-boton-asociar { font-weight: 500; }
 
@@ -96,6 +95,43 @@
 .dt-linea strong { color: var(--ui-texto); font-size: 0.875rem; font-weight: 500; }
 .dt-linea small { color: var(--ui-texto-3); font-size: 0.75rem; }
 .dt-linea .dt-nota { margin-top: 0.25rem; font-size: 0.8125rem; }
+
+/* Historiales del detalle de acceso: estados a la izquierda; movimientos y bitácora a la derecha. */
+.dt-historiales { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; gap: 0.75rem; }
+.dt-historiales-lado { display: grid; align-content: start; gap: 0.75rem; }
+.dt-linea-estados { gap: 1.25rem; }
+.dt-linea-estados li { justify-items: start; gap: 0.25rem; }
+.dt-linea li[data-tono='aprobado']::before { border-color: var(--ui-exito); background: var(--ui-exito-tenue); }
+.dt-linea-estados li:not(:last-child)::after { bottom: -1.25rem; }
+.dt-actor { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 100%; margin-top: 0.125rem; padding: 0.125rem 0.5rem; border: 1px solid var(--ui-linea); border-radius: 999px; background: var(--ui-superficie); color: var(--ui-texto-2); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
+.dt-actor svg { flex: none; color: var(--ui-texto-3); }
+.dt-nota-titulada { display: grid; gap: 0.25rem; justify-self: stretch; margin-top: 0.5rem; border-left-width: 3px; }
+.dt-nota-titulada span { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--ui-texto-3); font-size: 0.75rem; }
+.dt-nota-titulada p { margin: 0; color: var(--ui-texto); font-size: 0.875rem; }
+.dt-nota-titulada[data-tono='rechazo'] p { color: var(--ui-rojo-texto); }
+
+.dt-vacio { margin: 0; color: var(--ui-texto-3); font-size: 0.875rem; }
+.dt-movimientos { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.dt-movimiento { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-sm); background: var(--ui-superficie); box-shadow: 0 1px 2px rgb(38 27 107 / 0.05); }
+.dt-movimiento > div { display: grid; justify-items: start; gap: 0.25rem; min-width: 0; }
+.dt-movimiento strong { color: var(--ui-texto); font-size: 0.875rem; font-weight: 500; }
+.dt-movimiento-icono { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--ui-radio-xs); background: var(--ui-violeta-tenue); color: var(--ui-violeta); font-size: 1rem; }
+.dt-movimiento[data-tipo='Entrada'] .dt-movimiento-icono { background: var(--ui-exito-tenue); color: var(--ui-lima-tinta); }
+.dt-movimiento[data-tono='rechazo'] .dt-movimiento-icono { background: var(--ui-rojo-tenue); color: var(--ui-rojo); }
+.dt-movimiento[data-tono='vigente'] { border-color: color-mix(in srgb, var(--ui-lima) 70%, var(--ui-lima-tinta)); }
+.dt-resultado { margin-top: 0.25rem; color: var(--ui-exito); font-size: 0.8125rem; font-weight: 500; }
+.dt-movimiento[data-tono='rechazo'] .dt-resultado { color: var(--ui-rojo-texto); }
+.dt-movimiento .dt-nota { justify-self: stretch; font-size: 0.8125rem; }
+
+.dt-bitacora { padding: 0; }
+.dt-bitacora-boton { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; width: 100%; padding: 1rem; border: 0; border-radius: var(--ui-radio); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dt-bitacora-boton:focus-visible { outline: none; box-shadow: var(--ui-foco); }
+.dt-bitacora-boton > span:nth-child(2) { display: grid; gap: 0.125rem; }
+.dt-bitacora-boton strong { font-size: 0.875rem; font-weight: 500; }
+.dt-bitacora-boton small { color: var(--ui-texto-3); font-size: 0.8125rem; }
+.dt-bitacora-flecha { color: var(--ui-texto-3); font-size: 1.125rem; transition: color var(--ui-dur-rapida) var(--ui-ease-out); }
+.dt-bitacora-boton:hover .dt-bitacora-flecha { color: var(--ui-violeta); }
+.dt-bitacora > :not(.dt-bitacora-boton) { margin: 0 1rem 1rem; }
 /* Aprobar: lima de marca con texto noche (contraste AA). Clase duplicada para ganar a .ad-boton-sec. */
 .dt-boton-verde.dt-boton-verde { border: 1px solid color-mix(in srgb, var(--ui-lima) 70%, var(--ui-lima-tinta)); background: var(--ui-lima); color: var(--ui-noche); box-shadow: 0 6px 14px -10px rgb(61 82 0 / 0.6); }
 .dt-boton-verde.dt-boton-verde:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ui-lima) 55%, var(--ui-lima-tinta)); background: color-mix(in srgb, var(--ui-lima) 88%, var(--ui-lima-tinta)); color: var(--ui-noche); }
@@ -116,3 +152,37 @@
 .pe-nuevo-tipo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .pe-nuevo-tipo strong { flex: 1 0 100%; font-size: 0.875rem; font-weight: 500; }
 .pe-nuevo-tipo input { flex: 1 1 12.5rem; min-width: 0; }
+
+/* Detalle de acceso: encabezado, iconos en línea, días y pie. */
+.ad-modal .dt-avatar { width: 3.25rem; height: 3.25rem; font-size: 1.125rem; font-weight: 500; }
+.dt-avatar-mini.dt-avatar-mini { width: 1.25rem; height: 1.25rem; font-size: 0.625rem; font-weight: 500; }
+.dt-meta-doc { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--ui-texto-2); font-size: 0.8125rem; }
+.dt-meta-doc svg { color: var(--ui-texto-3); font-size: 1rem; }
+.dt-bloque dd.dt-linea-icono { display: flex; align-items: flex-start; gap: 0.5rem; }
+.dt-bloque dd.dt-linea-icono + dd { margin-top: 0.375rem; }
+.dt-linea-icono > svg { flex: none; margin-top: 0.125rem; color: var(--ui-texto-3); font-size: 1rem; }
+.dt-dias { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.5rem !important; padding-left: 1.5rem; }
+.dt-dias span { min-width: 2.25rem; padding: 0.125rem 0.375rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio-xs); color: var(--ui-texto-3); font-size: 0.75rem; text-align: center; opacity: 0.55; }
+.dt-dias span[data-activo] { border-color: var(--ui-violeta-borde); background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta); opacity: 1; }
+.dt-actualizado { margin-right: auto; color: var(--ui-texto-3); font-size: 0.8125rem; }
+
+/* ---------- Detalle de acceso · unificación visual 2026-12-10 ---------- */
+/* Tarjeta de perfil: avatar morado con iniciales, nombre, tipo de acceso y badge de estado. */
+.dt-perfil {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem 1.25rem;
+  border: 1px solid var(--marca-gris-claro); border-radius: 12px; background: var(--marca-blanco);
+}
+.dt-perfil-avatar {
+  display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; border-radius: 50%;
+  background: var(--marca-morado); color: var(--marca-blanco); font-size: 1.0625rem; font-weight: 600;
+}
+.dt-perfil-texto { display: grid; gap: 0.125rem; flex: 1 1 14rem; min-width: 0; }
+.dt-perfil-texto strong { color: var(--marca-negro); font-size: 1.0625rem; font-weight: 600; }
+.dt-perfil-texto > span { color: var(--marca-gris); font-size: 0.8125rem; }
+.dt-perfil-doc { display: inline-flex; align-items: center; gap: 0.375rem; }
+.dt-perfil-doc svg { font-size: 0.875rem; }
+.dt-perfil-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+/* Cards con borde gris claro y fondo blanco; íconos minimalistas en las filas. */
+.dt-bloques > .dt-bloque { border-color: var(--marca-gris-claro); background: var(--marca-blanco); border-radius: 12px; }
+.dt-bloque dd.dt-linea-sub { padding-left: 1.5rem; margin-top: 0.125rem; color: var(--marca-gris); font-size: 0.8125rem; }
+.dt-linea-icono > svg { color: var(--marca-morado); }

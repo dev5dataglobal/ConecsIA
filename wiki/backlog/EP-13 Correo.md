@@ -13,6 +13,10 @@ tags: [conecsia, backlog, epica]
 
 > [!note] Fase: [[PLAN-DE-TRABAJO#F4]] · Requisitos: RF-22 · ADR: [[ADR-012 Outbox transaccional y procesos de fondo]] (Propuesta)
 
+
+> [!note] Implementación 2026-12-07
+> Implementada por [[ADR-038 Motor centralizado de alertas y notificaciones]] (módulo [[Alertas y notificaciones]]). Diferencias con esta propuesta: endpoints sin `/v1`, permiso `alertas` (Consultar/Editar) en lugar de `alertas.gestionar`, configuración en el módulo `config_notificaciones`, sin SignalR (D-93). Pendientes D-84..D-93.
+
 ## Objetivo de la épica
 Enviar correos de eventos de negocio con plantillas por organización mediante una cola durable con reintentos y deduplicación, sin que una falla del proveedor revierta operaciones de acceso.
 

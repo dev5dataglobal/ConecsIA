@@ -1,4 +1,4 @@
-using ConecsIA.Application.Interfaces;
+﻿using ConecsIA.Application.Interfaces;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -28,7 +28,11 @@ public sealed class SmtpEnviadorCorreo(IOptions<CorreoOptions> opciones) : IEnvi
     public Task EnviarAsync(string destinatario, string asunto, string cuerpoTexto, string cuerpoHtml, CancellationToken cancellationToken = default) =>
         EnviarAsync(new MensajeCorreo(destinatario, asunto, cuerpoTexto, cuerpoHtml), cancellationToken);
 
-    public async Task EnviarAsync(MensajeCorreo mensaje, CancellationToken cancellationToken = default)
+    public async Task EnviarAsync(MensajeCorreo mensaje, CancellationToken cancellationToken = default) =>
+        await EnviarConRespuestaAsync(mensaje, cancellationToken);
+
+    /// <summary>Envía y devuelve la respuesta del servidor SMTP (p. ej. «250 2.0.0 OK id=...») para la trazabilidad.</summary>
+    public async Task<string?> EnviarConRespuestaAsync(MensajeCorreo mensaje, CancellationToken cancellationToken = default)
     {
         if (!Configurado) throw new InvalidOperationException("El envío de correo no está configurado (sección «Correo»).");
 
@@ -55,7 +59,8 @@ public sealed class SmtpEnviadorCorreo(IOptions<CorreoOptions> opciones) : IEnvi
         await cliente.ConnectAsync(_opciones.Host, _opciones.Puerto, seguridad, cancellationToken);
         if (!string.IsNullOrWhiteSpace(_opciones.Usuario))
             await cliente.AuthenticateAsync(_opciones.Usuario, _opciones.Contrasena ?? string.Empty, cancellationToken);
-        await cliente.SendAsync(mime, cancellationToken);
+        var respuesta = await cliente.SendAsync(mime, cancellationToken);
         await cliente.DisconnectAsync(true, cancellationToken);
+        return respuesta;
     }
 }

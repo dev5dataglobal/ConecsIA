@@ -3,7 +3,7 @@ tipo: arquitectura
 estado: implementado
 fuentes: [Paleta de colores 2026-10-17, Mockup Figma ConecsIA]
 relacionados: [ADR-015, HU-002, HU-013, D-01]
-actualizado: 2026-12-02
+actualizado: 2026-12-10
 tags: [conecsia, frontend, diseno]
 ---
 
@@ -111,3 +111,34 @@ Tipografía: Inter (Google Fonts), igual que el mockup.
 - **Vista previa en vivo** (Propuesta de UX): se pide `POST /api/administracion/marca/vista-previa` sola, 600 ms después de dejar de escribir y solo con valores válidos (no guarda nada); los colores se aplican al instante sobre el último carnet. Pestañas Carnet (marco de teléfono) / Correo (con De y Asunto). Se quitó el botón «Vista previa».
 - **Barra de guardado fija** con «Cambios sin guardar» / «Todo guardado», «Descartar» y «Guardar marca» (deshabilitado si no hay cambios). Estado de marca personalizada y de logo con enlace a Organizaciones.
 - Sin cambios en API, validaciones ni permisos (`organizaciones` consultar/editar). Verificado: `tsc -b`, vitest 80/80, navegador (paleta, escritura con 1 sola petición, color inválido sin petición). Sin prueba contra la API real.
+
+
+## Tablas compactas y ritmo vertical (2026-12-10) — **Implementado**, verificado con pruebas (sin revisión en navegador)
+- **Tablas (`administracion.css`, todos los módulos):** celdas con más aire (`td` 0.875rem × 1rem, alto mínimo 3.5rem; encabezado 2.75rem), tarjeta del panel con padding 1.5rem.
+- **Ritmo vertical del panel:** `.ad > .ad-tarjeta > * + *` separa 1rem cada bloque hijo (notas, chips, filtros, rejillas). Corrige la nota de [[Administración|Marca y correo]] pegada a los chips de estado.
+- **Control de accesos — lista:** columna *Condiciones* en dos líneas cortas (fechas «01 dic – 31 dic 2026» + chip «Lun – Vie, 07:00 – 17:00»; varios horarios ⇒ primero y «+N»); el texto completo queda en `title` y en el detalle. *Sede / destino* = sede + chip del área; el anfitrión pasa al `title`. Estado «Pendiente» (antes «Pendiente de aprobación»). Descripción del banner acortada.
+- Patrón reutilizable: `.ca-celda`, `.ca-principal`, `.ca-chip` en `controlAccesos.css`; formato en `formato.ts` (`rangoFechas`, `resumenFranjas`, `condicionesCortas`, pruebas en `formato.test.ts`).
+
+## Unificación por función y paleta oficial (2026-12-10) — **Implementado**, verificado con pruebas (sin revisión en navegador)
+Solicitud del usuario: rediseño de módulos internos, tablas y modales con la paleta oficial. Todo sale de `styles/tokens.css` y de las clases compartidas `ad-*`, por lo que aplica a toda la plataforma interna (no a la landing ni a la página pública de invitación).
+
+| Función | Clase | Estilo |
+|---|---|---|
+| Añadir / Crear / Guardar / confirmar | `.ad-boton` | Lima `#D5F379`, texto `#131315`, radio 8 px, semibold |
+| Editar / Configurar | `.ad-boton-editar` (nueva) | Morado `#6953DA`, texto `#FDFDFD` |
+| Revocar / Eliminar en confirmaciones | `.ad-boton-peligro` | Rojo sólido `#E53935`, texto blanco |
+| Revocar / Rechazar en filas y barras | `.au-peligro` | Rojo suave `#FFEBEE` con borde y texto rojo |
+| Cancelar / Cerrar / neutras | `.ad-boton-sec` | Blanco `#FDFDFD`, borde gris `#838383`, texto negro; hover `#EEEEEC` |
+| Acción con ícono «editar» | `BotonIcono` (`data-tono='editar'`) | Morado sólido; «peligro» en rojo suave |
+
+- **Tokens:** rojo semántico `--ui-rojo: #e53935` (`--ui-rojo-tenue: #ffebee`, `--ui-rojo-texto: #c62828` AA); `--ui-degradado-banner` = `#6953DA → #4B39B5`; tokens `--ui-boton-*` y `--ui-radio-boton: 8px`.
+- **Banner de módulo:** radio 12 px y degradado oficial; sobre el banner `.ad-boton` lima y `.ad-boton-editar` morado translúcido.
+- **Pestañas (`.ad-tabs`):** tipo píldora; activa morada con texto blanco; inactivas blancas con borde `#EEEEEC`; contador en badge gris.
+- **Tablas:** encabezado blanco con texto gris oscuro semibold, divisores `#EEEEEC`, hover suave, títulos en negrita `#131315`.
+- **Utilidades nuevas:** `.ad-info` (banner informativo con ícono `info`, agregado a `Icono`), `.ad-chip` (chip gris con ícono).
+- **Alertas y notificaciones:** pestañas en píldora con contador, banner informativo, tabla con columna agrupada **Canales** (Activa · Aviso en la app · Correo), «Quién la recibe» en chip con ícono, **Configurar** morado con engranaje alineado a la derecha.
+- **Detalle de acceso:** título de contexto «Detalle de acceso #N · Persona»; tarjeta de perfil (avatar morado, nombre, tipo de acceso, documento, badges de estado); cards «Acceso autorizado» y «Trazabilidad» (Anfitrión, Fecha de registro, **Estado de decisión**) con íconos; confirmar Rechazar/Revocar/Cancelar en rojo sólido; acciones destructivas del pie en rojo suave, Aprobar en lima.
+- Ajustes asociados: «Editar datos» (Personas) y «Corregir datos» (invitación) pasan a `.ad-boton-editar`; botón de **salida** del registro conserva fondo noche con texto blanco.
+
+> [!note] No se inventaron acciones
+> La solicitud mostraba ejemplos («+ Añadir alerta», «Configuración global», menú «…», «+ Añadir registro / Guardar» en el detalle de acceso). Solo se estilizaron las acciones que existen; crear notificaciones sigue pendiente (D-94) y el detalle de acceso no tiene una acción de guardar.

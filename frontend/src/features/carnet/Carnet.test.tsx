@@ -107,7 +107,7 @@ describe('extraerToken', () => {
   })
 })
 
-const camara = vi.hoisted(() => ({ onLectura: null as null | ((texto: string) => void), iniciar: vi.fn(), detener: vi.fn(), fallar: false }))
+const camara = vi.hoisted(() => ({ onLectura: null as null | ((texto: string) => void), iniciar: vi.fn(), detener: vi.fn(), fallar: false, imagen: null as string | null }))
 vi.mock('html5-qrcode', () => ({
   Html5Qrcode: class {
     async start(_c: unknown, _cfg: unknown, ok: (texto: string) => void) {
@@ -117,17 +117,28 @@ vi.mock('html5-qrcode', () => ({
     }
     async stop() { camara.detener() }
     clear() { /* nada */ }
+    async scanFile() { if (camara.imagen === null) throw new Error('sin QR'); return camara.imagen }
   },
 }))
 
 describe('QrScanner', () => {
-  beforeEach(() => { camara.onLectura = null; camara.fallar = false; camara.iniciar.mockClear(); camara.detener.mockClear() })
+  beforeEach(() => { camara.onLectura = null; camara.fallar = false; camara.imagen = null; camara.iniciar.mockClear(); camara.detener.mockClear() })
+  const png = () => new File(['x'], 'qr.png', { type: 'image/png' })
 
-  it('entrega el token escrito por un lector físico (URL completa + Enter)', async () => {
+  it('entrega el token leído de una imagen cargada (URL completa)', async () => {
+    camara.imagen = 'https://x.co/acceso/v/tok.123'
     const onToken = vi.fn()
     render(<QrScanner onToken={onToken} />)
-    await userEvent.type(screen.getByLabelText('Código leído por un lector o pegado'), 'https://x.co/acceso/v/tok.123{Enter}')
-    expect(onToken).toHaveBeenCalledExactlyOnceWith('tok.123')
+    await userEvent.upload(screen.getByLabelText('Imagen del código QR'), png())
+    await waitFor(() => expect(onToken).toHaveBeenCalledExactlyOnceWith('tok.123'))
+  })
+
+  it('avisa si la imagen no contiene un QR legible', async () => {
+    const onToken = vi.fn()
+    render(<QrScanner onToken={onToken} />)
+    await userEvent.upload(screen.getByLabelText('Imagen del código QR'), png())
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No se encontró un código QR/)
+    expect(onToken).not.toHaveBeenCalled()
   })
 
   it('lee con la cámara una sola vez aunque el QR siga a la vista', async () => {
@@ -142,12 +153,12 @@ describe('QrScanner', () => {
     await waitFor(() => expect(camara.detener).toHaveBeenCalled())
   })
 
-  it('si la cámara falla avisa y deja el campo de texto', async () => {
+  it('si la cámara falla avisa y deja la carga de imagen', async () => {
     camara.fallar = true
     render(<QrScanner onToken={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Escanear con la cámara' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/No se pudo usar la cámara/)
-    expect(screen.getByLabelText('Código leído por un lector o pegado')).toBeEnabled()
+    expect(screen.getByLabelText('Imagen del código QR')).toBeEnabled()
   })
 })
 
@@ -187,7 +198,8 @@ describe('Validación operativa', () => {
     const fetch = simular([VALIDACION(false), VALIDACION(true)], movimientos)
     renderApp('/registro')
 
-    await userEvent.type(await screen.findByLabelText('Código leído por un lector o pegado'), 'tok.abc{Enter}')
+    camara.imagen = 'tok.abc'
+    await userEvent.upload(await screen.findByLabelText('Imagen del código QR'), new File(['x'], 'qr.png', { type: 'image/png' }))
     const resultado = await screen.findByRole('region', { name: 'Resultado de la validación' })
     expect(within(resultado).getByRole('status')).toHaveTextContent('ACTIVO')
     const validar = fetch.mock.calls.find(([u]) => String(u).includes('validar-qr'))!
@@ -213,7 +225,7 @@ describe('Validación operativa', () => {
     expect(within(secciones).getByRole('link', { name: /Registro/ })).toHaveAttribute('aria-current', 'page')
     expect(within(secciones).getByRole('link', { name: /Ingresos/ })).toHaveAttribute('href', '/registro/ingresos')
     expect(within(secciones).queryByRole('link', { name: /Personas/ })).not.toBeInTheDocument()
-    expect(await screen.findByLabelText('Código leído por un lector o pegado')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Imagen del código QR')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Personas dentro' })).not.toBeInTheDocument()
   })
 
@@ -236,7 +248,8 @@ describe('Validación operativa', () => {
     simular([VALIDACION(false, INACTIVO('Vencido', 'El acceso ya venció.'))], [])
     renderApp('/registro')
 
-    await userEvent.type(await screen.findByLabelText('Código leído por un lector o pegado'), 'viejo{Enter}')
+    camara.imagen = 'viejo'
+    await userEvent.upload(await screen.findByLabelText('Imagen del código QR'), new File(['x'], 'qr.png', { type: 'image/png' }))
     const resultado = await screen.findByRole('region', { name: 'Resultado de la validación' })
     expect(within(resultado).getByRole('status')).toHaveTextContent('INACTIVO')
     expect(within(resultado).getByRole('button', { name: 'Registrar entrada' })).toBeDisabled()
@@ -257,6 +270,6 @@ describe('Validación operativa', () => {
         : String(entrada).includes('/api/accesos/presencia') ? respuestaJson([]) : respuestaJson({}))
     renderApp('/registro')
     expect(await screen.findByText(/no puede escanear códigos/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('Código leído por un lector o pegado')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Imagen del código QR')).not.toBeInTheDocument()
   })
 })

@@ -115,8 +115,8 @@ export function MarcaSeccion({ pestanas }: SeccionProps) {
       </div>
       <p className="mr-ambito-nota" role="status">
         {ambito === 'general'
-          ? <>Editas la <b>configuración general</b>. Las sedes sin personalización la usan completa; las personalizadas ({personalizadas}) solo heredan los campos que no cambiaron.</>
-          : <>Editas la sede <b>{sedeActual?.sede ?? '…'}</b>. Lo que dejes vacío se hereda de la configuración general; tus cambios no afectan a la general ni a otras sedes.</>}
+          ? <>Editas la <b>configuración general</b>: aplica a todas las sedes, salvo los campos que una sede personalice.</>
+          : <>Editas la sede <b>{sedeActual?.sede ?? '…'}</b>: los campos vacíos se heredan de la configuración general.</>}
       </p>
       {sedes.error && <p className="ad-mensaje" role="alert">{mensajeError(sedes.error, 'No se pudieron cargar las sedes.')}</p>}
 

@@ -155,10 +155,14 @@ function useEscape(onClose: () => void) {
 }
 
 /** Formulario modal con tile de icono en la cabecera. `ancho`: 'normal' | 'amplio' (formularios de varias columnas) | 'matriz'. */
-export function Dialogo({ titulo, eyebrow, icono, ancho = 'normal', onClose, onSubmit, children, pie }: {
+export function Dialogo({ titulo, eyebrow, icono, avatar, meta, ancho = 'normal', onClose, onSubmit, children, pie }: {
   titulo: string
   eyebrow: string
   icono: NombreIcono
+  /** Reemplaza el ícono (p. ej. iniciales de la persona); el eyebrow pasa a ir debajo del título como subtítulo. */
+  avatar?: ReactNode
+  /** Fila de etiquetas bajo el título (estado, documento…). */
+  meta?: ReactNode
   ancho?: 'normal' | 'amplio' | 'matriz'
   onClose: () => void
   onSubmit: (event: FormEvent) => void
@@ -170,11 +174,13 @@ export function Dialogo({ titulo, eyebrow, icono, ancho = 'normal', onClose, onS
   return (
     <div className="ad-velo" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <form className="ad-modal" data-ancho={ancho} onSubmit={onSubmit} role="dialog" aria-modal="true" aria-labelledby={id} noValidate>
-        <header>
-          <span className="ad-modal-icono" aria-hidden="true"><Icono nombre={icono} /></span>
+        <header data-avatar={avatar ? '' : undefined}>
+          {avatar ?? <span className="ad-modal-icono" aria-hidden="true"><Icono nombre={icono} /></span>}
           <div>
-            <span className="ad-modal-eyebrow">{eyebrow}</span>
+            {!avatar && <span className="ad-modal-eyebrow">{eyebrow}</span>}
             <h2 id={id}>{titulo}</h2>
+            {avatar && <span className="ad-modal-sub">{eyebrow}</span>}
+            {meta && <div className="ad-modal-meta">{meta}</div>}
           </div>
           <button type="button" className="ad-cerrar" onClick={onClose} aria-label="Cerrar"><Icono nombre="cerrar" /></button>
         </header>

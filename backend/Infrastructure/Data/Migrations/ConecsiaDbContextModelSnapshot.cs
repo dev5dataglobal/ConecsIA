@@ -32,10 +32,14 @@ namespace Infrastructure.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdAlerta"));
 
+                    b.Property<DateTime?>("CerradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cerrada_en");
+
                     b.Property<string>("ClaveDeduplicacion")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("clave_deduplicacion");
 
                     b.Property<string>("Descripcion")
@@ -44,10 +48,20 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("descripcion");
 
+                    b.Property<string>("Enlace")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("enlace");
+
+                    b.Property<string>("Entidad")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entidad");
+
                     b.Property<string>("Estado")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
 
                     b.Property<DateTime>("GeneradaEn")
@@ -57,6 +71,15 @@ namespace Infrastructure.Data.Migrations
                     b.Property<int?>("IdAutorizacion")
                         .HasColumnType("integer")
                         .HasColumnName("id_autorizacion");
+
+                    b.Property<string>("IdEntidad")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("id_entidad");
+
+                    b.Property<long?>("IdEvento")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_evento");
 
                     b.Property<long?>("IdMovimiento")
                         .HasColumnType("bigint")
@@ -70,26 +93,67 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id_persona");
 
-                    b.Property<int>("IdSede")
+                    b.Property<int?>("IdSede")
                         .HasColumnType("integer")
                         .HasColumnName("id_sede");
+
+                    b.Property<int?>("IdUsuarioCierra")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_cierra");
+
+                    b.Property<int?>("IdUsuarioRevisa")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_revisa");
 
                     b.Property<int?>("IdVisita")
                         .HasColumnType("integer")
                         .HasColumnName("id_visita");
 
+                    b.Property<string>("Prioridad")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prioridad");
+
+                    b.Property<DateTime?>("RevisadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revisada_en");
+
                     b.Property<string>("TipoAlerta")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
                         .HasColumnName("tipo_alerta");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
 
                     b.HasKey("IdAlerta");
 
                     b.HasIndex("IdOrganizacion", "ClaveDeduplicacion")
                         .IsUnique();
 
-                    b.ToTable("alerta", "public");
+                    b.HasIndex("IdOrganizacion", "IdAlerta")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "IdEvento");
+
+                    b.HasIndex("IdOrganizacion", "Estado", "GeneradaEn");
+
+                    b.ToTable("alerta", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_alerta_estado", "estado IN ('Nueva','Revisada','Cerrada')");
+
+                            t.HasCheckConstraint("ck_alerta_prioridad", "prioridad IN ('Baja','Media','Alta','Critica')");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.AlertaTransicion", b =>
@@ -103,14 +167,14 @@ namespace Infrastructure.Data.Migrations
 
                     b.Property<string>("EstadoAnterior")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("estado_anterior");
 
                     b.Property<string>("EstadoNuevo")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("estado_nuevo");
 
                     b.Property<int>("IdAlerta")
@@ -121,13 +185,13 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id_organizacion");
 
-                    b.Property<int>("IdUsuarioActor")
+                    b.Property<int?>("IdUsuarioActor")
                         .HasColumnType("integer")
                         .HasColumnName("id_usuario_actor");
 
                     b.Property<string>("Observacion")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("observacion");
 
                     b.Property<DateTime>("OcurridoEn")
@@ -135,6 +199,8 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnName("ocurrido_en");
 
                     b.HasKey("IdTransicion");
+
+                    b.HasIndex("IdOrganizacion", "IdAlerta", "OcurridoEn");
 
                     b.ToTable("alerta_transicion", "public");
                 });
@@ -1161,6 +1227,472 @@ namespace Infrastructure.Data.Migrations
                     b.ToTable("dispositivo", "public");
                 });
 
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EnvioCorreo", b =>
+                {
+                    b.Property<long>("IdEnvio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_envio");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdEnvio"));
+
+                    b.Property<string>("Asunto")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("asunto");
+
+                    b.Property<string>("ClaveGrupo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("clave_grupo");
+
+                    b.Property<string>("CodigoEvento")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo_evento");
+
+                    b.Property<int>("Conteo")
+                        .HasColumnType("integer")
+                        .HasColumnName("conteo");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Destino")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("destino");
+
+                    b.Property<DateTime?>("EnviadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_en");
+
+                    b.Property<bool>("EsRecordatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_recordatorio");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int?>("IdPlantilla")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_plantilla");
+
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<int?>("IdUsuarioReintenta")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_reintenta");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos");
+
+                    b.Property<DateTime>("ProgramadoPara")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("programado_para");
+
+                    b.Property<string>("RespuestaProveedor")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("respuesta_proveedor");
+
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ultimo_error");
+
+                    b.Property<int?>("VersionPlantilla")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_plantilla");
+
+                    b.HasKey("IdEnvio");
+
+                    b.HasIndex("IdUsuario");
+
+                    b.HasIndex("IdOrganizacion", "IdEnvio")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "Estado", "CreadoEn");
+
+                    b.HasIndex("IdOrganizacion", "IdUsuario", "ClaveGrupo", "Estado");
+
+                    b.ToTable("envio_correo", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_envio_correo_conteo", "conteo >= 1 AND intentos >= 0");
+
+                            t.HasCheckConstraint("ck_envio_correo_estado", "estado IN ('Pendiente','EnProceso','Enviado','Reintentando','Error','Omitido')");
+                        });
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EnvioCorreoIntento", b =>
+                {
+                    b.Property<long>("IdIntento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_intento");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdIntento"));
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTime>("FinalizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finalizado_en");
+
+                    b.Property<long>("IdEnvio")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_envio");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<DateTime>("IniciadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("iniciado_en");
+
+                    b.Property<int>("Intento")
+                        .HasColumnType("integer")
+                        .HasColumnName("intento");
+
+                    b.Property<string>("RespuestaProveedor")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("respuesta_proveedor");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado");
+
+                    b.HasKey("IdIntento");
+
+                    b.HasIndex("IdOrganizacion", "IdEnvio", "Intento")
+                        .IsUnique();
+
+                    b.ToTable("envio_correo_intento", "public");
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EventoCatalogo", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<bool>("ActivoDefecto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo_defecto");
+
+                    b.Property<bool>("AdmiteRecordatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("admite_recordatorio");
+
+                    b.Property<bool>("AlertaDefecto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("alerta_defecto");
+
+                    b.Property<string>("AsuntoDefecto")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("asunto_defecto");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("categoria");
+
+                    b.Property<bool>("CorreoDefecto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("correo_defecto");
+
+                    b.Property<bool>("CorreoDisponible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("correo_disponible");
+
+                    b.Property<string>("CuerpoDefecto")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("cuerpo_defecto");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<bool>("Obligatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("obligatorio");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("PrioridadDefecto")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prioridad_defecto");
+
+                    b.Property<string>("ReglasDefecto")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reglas_defecto");
+
+                    b.Property<bool>("RequiereUmbral")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requiere_umbral");
+
+                    b.Property<string>("Variables")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("variables");
+
+                    b.HasKey("Codigo");
+
+                    b.ToTable("evento_catalogo", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_evento_catalogo_categoria", "categoria IN ('Autorizaciones','Visitas','Objetos','Seguridad')");
+
+                            t.HasCheckConstraint("ck_evento_catalogo_prioridad", "prioridad_defecto IN ('Baja','Media','Alta','Critica')");
+                        });
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EventoConfiguracion", b =>
+                {
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<string>("CodigoEvento")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo_evento");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTime>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<int?>("AgruparMinutos")
+                        .HasColumnType("integer")
+                        .HasColumnName("agrupar_minutos");
+
+                    b.Property<bool>("AlertaInterna")
+                        .HasColumnType("boolean")
+                        .HasColumnName("alerta_interna");
+
+                    b.Property<bool>("Correo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("correo");
+
+                    b.Property<int?>("IdPlantilla")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_plantilla");
+
+                    b.Property<int?>("IdUsuarioActualiza")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_actualiza");
+
+                    b.Property<int?>("MaximoRecordatorios")
+                        .HasColumnType("integer")
+                        .HasColumnName("maximo_recordatorios");
+
+                    b.Property<string>("Prioridad")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prioridad");
+
+                    b.Property<int?>("RecordatorioMinutos")
+                        .HasColumnType("integer")
+                        .HasColumnName("recordatorio_minutos");
+
+                    b.Property<string>("Reglas")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reglas");
+
+                    b.Property<int?>("UmbralMinutos")
+                        .HasColumnType("integer")
+                        .HasColumnName("umbral_minutos");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("IdOrganizacion", "CodigoEvento");
+
+                    b.HasIndex("CodigoEvento");
+
+                    b.HasIndex("IdOrganizacion", "IdPlantilla");
+
+                    b.ToTable("evento_configuracion", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_evento_configuracion_minutos", "(umbral_minutos IS NULL OR umbral_minutos > 0) AND (recordatorio_minutos IS NULL OR recordatorio_minutos >= 5) AND (agrupar_minutos IS NULL OR agrupar_minutos >= 0) AND (maximo_recordatorios IS NULL OR maximo_recordatorios BETWEEN 1 AND 20)");
+
+                            t.HasCheckConstraint("ck_evento_configuracion_prioridad", "prioridad IN ('Baja','Media','Alta','Critica')");
+                        });
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EventoNotificacion", b =>
+                {
+                    b.Property<long>("IdEvento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_evento");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdEvento"));
+
+                    b.Property<string>("ClaveDeduplicacion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("clave_deduplicacion");
+
+                    b.Property<string>("CodigoEvento")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo_evento");
+
+                    b.Property<string>("Datos")
+                        .HasMaxLength(2000)
+                        .HasColumnType("jsonb")
+                        .HasColumnName("datos");
+
+                    b.Property<int>("Destinatarios")
+                        .HasColumnType("integer")
+                        .HasColumnName("destinatarios");
+
+                    b.Property<string>("Entidad")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entidad");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<int?>("IdAlerta")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_alerta");
+
+                    b.Property<int?>("IdAutorizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_autorizacion");
+
+                    b.Property<string>("IdEntidad")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("id_entidad");
+
+                    b.Property<long?>("IdMovimiento")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_movimiento");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int?>("IdPersona")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_persona");
+
+                    b.Property<int?>("IdSede")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_sede");
+
+                    b.Property<int?>("IdUsuarioActor")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_actor");
+
+                    b.Property<int?>("IdVisita")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_visita");
+
+                    b.Property<DateTime>("OcurridoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocurrido_en");
+
+                    b.Property<DateTime?>("ProcesadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("procesado_en");
+
+                    b.Property<int>("Recordatorios")
+                        .HasColumnType("integer")
+                        .HasColumnName("recordatorios");
+
+                    b.Property<string>("Resultado")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("resultado");
+
+                    b.Property<DateTime?>("UltimoRecordatorioEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_recordatorio_en");
+
+                    b.HasKey("IdEvento");
+
+                    b.HasIndex("CodigoEvento");
+
+                    b.HasIndex("IdOrganizacion", "IdEvento")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "OcurridoEn");
+
+                    b.HasIndex("IdOrganizacion", "CodigoEvento", "ClaveDeduplicacion")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "Entidad", "IdEntidad");
+
+                    b.ToTable("evento_notificacion", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_evento_notificacion_estado", "estado IN ('Pendiente','Procesado','Omitido','Error')");
+                        });
+                });
+
             modelBuilder.Entity("ConecsIA.Domain.Entities.HorarioBase", b =>
                 {
                     b.Property<int>("IdHorarioBase")
@@ -2104,46 +2636,97 @@ namespace Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.Notificacion", b =>
                 {
-                    b.Property<int>("IdNotificacion")
+                    b.Property<long>("IdNotificacion")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
+                        .HasColumnType("bigint")
                         .HasColumnName("id_notificacion");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdNotificacion"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdNotificacion"));
+
+                    b.Property<string>("ClaveGrupo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("clave_grupo");
+
+                    b.Property<string>("CodigoEvento")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo_evento");
+
+                    b.Property<int>("Conteo")
+                        .HasColumnType("integer")
+                        .HasColumnName("conteo");
 
                     b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
 
-                    b.Property<string>("Evento")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("evento");
+                    b.Property<string>("Enlace")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("enlace");
+
+                    b.Property<bool>("EsRecordatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_recordatorio");
+
+                    b.Property<int?>("IdAlerta")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_alerta");
 
                     b.Property<int>("IdOrganizacion")
                         .HasColumnType("integer")
                         .HasColumnName("id_organizacion");
 
-                    b.Property<int?>("IdPlantilla")
+                    b.Property<int>("IdUsuario")
                         .HasColumnType("integer")
-                        .HasColumnName("id_plantilla");
+                        .HasColumnName("id_usuario");
+
+                    b.Property<DateTime?>("LeidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("leida_en");
 
                     b.Property<string>("Mensaje")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("mensaje");
+
+                    b.Property<string>("Prioridad")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prioridad");
 
                     b.Property<string>("Titulo")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("titulo");
+
+                    b.Property<DateTime>("UltimoEventoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_evento_en");
 
                     b.HasKey("IdNotificacion");
 
-                    b.ToTable("notificacion", "public");
+                    b.HasIndex("IdUsuario");
+
+                    b.HasIndex("IdOrganizacion", "IdNotificacion")
+                        .IsUnique();
+
+                    b.HasIndex("IdOrganizacion", "IdUsuario", "ClaveGrupo");
+
+                    b.HasIndex("IdOrganizacion", "IdUsuario", "LeidaEn", "UltimoEventoEn");
+
+                    b.ToTable("notificacion", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_notificacion_conteo", "conteo >= 1");
+
+                            t.HasCheckConstraint("ck_notificacion_prioridad", "prioridad IN ('Baja','Media','Alta','Critica')");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.NotificacionAcceso", b =>
@@ -2222,69 +2805,64 @@ namespace Infrastructure.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("ConecsIA.Domain.Entities.NotificacionDestinatario", b =>
+            modelBuilder.Entity("ConecsIA.Domain.Entities.NotificacionEvento", b =>
                 {
-                    b.Property<int>("IdDestinatario")
+                    b.Property<long>("IdVinculo")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id_destinatario");
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_vinculo");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdDestinatario"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdVinculo"));
 
                     b.Property<string>("Canal")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("canal");
 
-                    b.Property<string>("Direccion")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("direccion");
-
-                    b.Property<DateTime?>("EnviadoEn")
+                    b.Property<DateTime>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("enviado_en");
+                        .HasColumnName("creado_en");
 
-                    b.Property<string>("Estado")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("estado");
+                    b.Property<long?>("IdEnvio")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_envio");
 
-                    b.Property<int>("IdNotificacion")
-                        .HasColumnType("integer")
+                    b.Property<long>("IdEvento")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_evento");
+
+                    b.Property<long?>("IdNotificacion")
+                        .HasColumnType("bigint")
                         .HasColumnName("id_notificacion");
 
                     b.Property<int>("IdOrganizacion")
                         .HasColumnType("integer")
                         .HasColumnName("id_organizacion");
 
-                    b.Property<int?>("IdPersona")
-                        .HasColumnType("integer")
-                        .HasColumnName("id_persona");
-
-                    b.Property<int?>("IdUsuario")
+                    b.Property<int>("IdUsuario")
                         .HasColumnType("integer")
                         .HasColumnName("id_usuario");
 
-                    b.Property<int>("Intentos")
+                    b.Property<int>("Secuencia")
                         .HasColumnType("integer")
-                        .HasColumnName("intentos");
+                        .HasColumnName("secuencia");
 
-                    b.Property<DateTime?>("LeidoEn")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("leido_en");
+                    b.HasKey("IdVinculo");
 
-                    b.Property<string>("UltimoError")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("ultimo_error");
+                    b.HasIndex("IdOrganizacion", "IdEnvio");
 
-                    b.HasKey("IdDestinatario");
+                    b.HasIndex("IdOrganizacion", "IdNotificacion");
 
-                    b.ToTable("notificacion_destinatario", "public");
+                    b.HasIndex("IdOrganizacion", "IdEvento", "Canal", "IdUsuario", "Secuencia")
+                        .IsUnique();
+
+                    b.ToTable("notificacion_evento", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_notificacion_evento_canal", "canal IN ('Interna','Correo')");
+
+                            t.HasCheckConstraint("ck_notificacion_evento_entrega", "(canal = 'Interna' AND id_notificacion IS NOT NULL) OR (canal = 'Correo' AND id_envio IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.Organizacion", b =>
@@ -2910,37 +3488,127 @@ namespace Infrastructure.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
 
+                    b.Property<DateTime>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
                     b.Property<string>("Asunto")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("asunto");
 
                     b.Property<string>("Canal")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("canal");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
 
                     b.Property<string>("Cuerpo")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
                         .HasColumnName("cuerpo");
 
                     b.Property<string>("Evento")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
                         .HasColumnName("evento");
 
                     b.Property<int>("IdOrganizacion")
                         .HasColumnType("integer")
                         .HasColumnName("id_organizacion");
 
+                    b.Property<int?>("IdUsuarioActualiza")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_actualiza");
+
+                    b.Property<int?>("IdUsuarioCrea")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario_crea");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("VersionActual")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version_actual");
+
+                    b.Property<int?>("VersionPrevisualizada")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_previsualizada");
+
                     b.HasKey("IdPlantilla");
 
-                    b.ToTable("plantilla_notificacion", "public");
+                    b.HasIndex("Evento");
+
+                    b.HasIndex("IdOrganizacion", "Evento");
+
+                    b.HasIndex("IdOrganizacion", "IdPlantilla")
+                        .IsUnique();
+
+                    b.ToTable("plantilla_notificacion", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_plantilla_notificacion_canal", "canal IN ('Correo')");
+                        });
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.PlantillaNotificacionVersion", b =>
+                {
+                    b.Property<long>("IdVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id_version");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("IdVersion"));
+
+                    b.Property<string>("Asunto")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("asunto");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Cuerpo")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("cuerpo");
+
+                    b.Property<int>("IdOrganizacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_organizacion");
+
+                    b.Property<int>("IdPlantilla")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_plantilla");
+
+                    b.Property<int?>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("IdVersion");
+
+                    b.HasIndex("IdOrganizacion", "IdPlantilla", "Version")
+                        .IsUnique();
+
+                    b.ToTable("plantilla_notificacion_version", "public");
                 });
 
             modelBuilder.Entity("ConecsIA.Domain.Entities.PlantillaRol", b =>
@@ -4034,6 +4702,16 @@ namespace Infrastructure.Data.Migrations
                     b.ToTable("zona_empresarial", "public");
                 });
 
+            modelBuilder.Entity("ConecsIA.Domain.Entities.AlertaTransicion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Alerta", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdAlerta")
+                        .HasPrincipalKey("IdOrganizacion", "IdAlerta")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConecsIA.Domain.Entities.Area", b =>
                 {
                     b.HasOne("ConecsIA.Domain.Entities.Sede", null)
@@ -4269,6 +4947,49 @@ namespace Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("IdOrganizacion", "IdTipoDispositivo")
                         .HasPrincipalKey("IdOrganizacion", "IdTipoDispositivo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EnvioCorreo", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EnvioCorreoIntento", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.EnvioCorreo", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdEnvio")
+                        .HasPrincipalKey("IdOrganizacion", "IdEnvio")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EventoConfiguracion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.EventoCatalogo", null)
+                        .WithMany()
+                        .HasForeignKey("CodigoEvento")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConecsIA.Domain.Entities.PlantillaNotificacion", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdPlantilla")
+                        .HasPrincipalKey("IdOrganizacion", "IdPlantilla")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.EventoNotificacion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.EventoCatalogo", null)
+                        .WithMany()
+                        .HasForeignKey("CodigoEvento")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -4523,6 +5244,25 @@ namespace Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ConecsIA.Domain.Entities.Notificacion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.NotificacionEvento", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.EventoNotificacion", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdEvento")
+                        .HasPrincipalKey("IdOrganizacion", "IdEvento")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConecsIA.Domain.Entities.Organizacion", b =>
                 {
                     b.HasOne("ConecsIA.Domain.Entities.Archivo", null)
@@ -4646,6 +5386,25 @@ namespace Infrastructure.Data.Migrations
                     b.HasOne("ConecsIA.Domain.Entities.TipoOrganizacion", null)
                         .WithMany()
                         .HasForeignKey("IdTipoOrganizacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.PlantillaNotificacion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.EventoCatalogo", null)
+                        .WithMany()
+                        .HasForeignKey("Evento")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConecsIA.Domain.Entities.PlantillaNotificacionVersion", b =>
+                {
+                    b.HasOne("ConecsIA.Domain.Entities.PlantillaNotificacion", null)
+                        .WithMany()
+                        .HasForeignKey("IdOrganizacion", "IdPlantilla")
+                        .HasPrincipalKey("IdOrganizacion", "IdPlantilla")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

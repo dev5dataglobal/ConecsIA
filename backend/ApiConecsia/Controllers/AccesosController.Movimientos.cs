@@ -1,9 +1,10 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ApiConecsia.Helpers;
 using ApiConecsia.Services;
+using ApiConecsia.Services.Notificaciones;
 using ConecsIA.Application.DTOs;
 using ConecsIA.Application.Seguridad;
 using ConecsIA.Domain.Entities;
@@ -67,7 +68,8 @@ public sealed partial class AccesosController
         if (await invitaciones.MotivoBloqueoAsync(registro, local, ct) is { } bloqueoInvitacion) bloqueos.Insert(0, bloqueoInvitacion);
         var alertar = evaluacion.Horario.Count > 0 && await ModoFueraHorarioAsync(ct) == "Alertar";
         if (bloqueos.Count > 0 || (evaluacion.Horario.Count > 0 && !alertar))
-            return await DenegarAsync(transaccion, registro, punto, "Entrada", StatusCodes.Status409Conflict, [.. bloqueos, .. evaluacion.Horario], ct);
+            return await DenegarAsync(transaccion, registro, punto, "Entrada", StatusCodes.Status409Conflict, [.. bloqueos, .. evaluacion.Horario], ct,
+                ClasificarDenegacion(registro, bloqueos, evaluacion.Horario));
 
         var idUsuario = User.IdUsuario()!.Value;
         // Episodio operativo de este ingreso (D-49): siempre vinculado al registro de acceso.
@@ -104,13 +106,18 @@ public sealed partial class AccesosController
                 $"UPDATE public.autorizacion SET ingresos_consumidos = ingresos_consumidos + 1 WHERE id_organizacion = {OrganizacionActiva} AND id_autorizacion = {id} AND ingresos_consumidos < {cupo}", ct);
             if (consumidas == 0)
                 return await DenegarAsync(transaccion, registro, punto, "Entrada", StatusCodes.Status409Conflict,
-                    [cupo == 1 ? "El acceso de ingreso único ya fue utilizado." : "El acceso agotó su cupo de ingresos."], ct);
+                    [cupo == 1 ? "El acceso de ingreso único ya fue utilizado." : "El acceso agotó su cupo de ingresos."], ct, CodigosEvento.QrReutilizado);
         }
         Auditar(OrganizacionActiva, "RegistrarEntrada", Entidad, id.ToString(), null,
             new { visita.IdVisita, movimiento.IdMovimiento, permanencia.IdPermanencia, punto.IdPuntoAcceso, OcurridoEn = ahora });
         await invitaciones.RegistrarIngresoAsync(registro, idUsuario, movimiento.IdMovimiento, ct);
         if (alertar)
+        {
             Auditar(OrganizacionActiva, "IngresoFueraDeHorario", Entidad, id.ToString(), null, new { Motivos = evaluacion.Horario, movimiento.IdMovimiento }, "Alerta");
+            await PublicarIntentoAsync(CodigosEvento.IngresoFueraHorario, registro, evaluacion.Horario, punto.Nombre, ct, movimiento.IdMovimiento);
+        }
+        if (await EsVisitaAsync(registro, ct))
+            await PublicarRegistroAsync(CodigosEvento.VisitaIngreso, registro, visita.IdVisita.ToString(), ct, new { punto = punto.Nombre }, movimiento.IdMovimiento, visita.IdVisita);
         return await ConfirmarAsync(transaccion, new MovimientoConfirmadoDto
         {
             IdAutorizacion = id, IdVisita = visita.IdVisita, IdMovimiento = movimiento.IdMovimiento, IdPermanencia = permanencia.IdPermanencia,
@@ -173,6 +180,8 @@ public sealed partial class AccesosController
         var objetosDentro = (await ObjetosDentroPorVisitaAsync([visita.IdVisita], ct))[visita.IdVisita].ToList();
         Auditar(OrganizacionActiva, "RegistrarSalida", Entidad, registro.IdAutorizacion.ToString(), null,
             new { visita.IdVisita, movimiento.IdMovimiento, permanencia.IdPermanencia, punto.IdPuntoAcceso, DuracionSegundos = duracion, OcurridoEn = ahora, ObjetosDentro = objetosDentro });
+        if (await EsVisitaAsync(registro, ct))
+            await PublicarRegistroAsync(CodigosEvento.VisitaFinalizada, registro, visita.IdVisita.ToString(), ct, new { punto = punto.Nombre }, movimiento.IdMovimiento, visita.IdVisita);
         return await ConfirmarAsync(transaccion, new MovimientoConfirmadoDto
         {
             IdAutorizacion = registro.IdAutorizacion, IdVisita = visita.IdVisita, IdMovimiento = movimiento.IdMovimiento, IdPermanencia = permanencia.IdPermanencia,
@@ -473,7 +482,9 @@ public sealed partial class AccesosController
     /// Deshace la operación y deja constancia del intento: movimiento con resultado Denegado (sin permanencia) y auditoría
     /// con los motivos. Responde problem+json con <c>motivos</c>.
     /// </summary>
-    private async Task<IActionResult> DenegarAsync(IDbContextTransaction transaccion, Autorizacion registro, PuntoAcceso punto, string tipo, int codigo, List<string> motivos, CancellationToken ct)
+    /// <param name="evento">Evento de seguridad a publicar tras registrar el intento (null = ninguno).</param>
+    private async Task<IActionResult> DenegarAsync(IDbContextTransaction transaccion, Autorizacion registro, PuntoAcceso punto, string tipo, int codigo, List<string> motivos, CancellationToken ct,
+        string? evento = null)
     {
         await transaccion.RollbackAsync(ct);
         Db.ChangeTracker.Clear();
@@ -487,6 +498,8 @@ public sealed partial class AccesosController
         Auditar(OrganizacionActiva, tipo == "Entrada" ? "RegistrarEntrada" : "RegistrarSalida", Entidad, registro.IdAutorizacion.ToString(), null,
             new { Motivos = motivos, punto.IdPuntoAcceso }, "Denegado");
         await Db.SaveChangesAsync(ct);
+        // El intento ya quedó registrado (la operación se revirtió): el evento sale aparte y es idempotente por ventana.
+        if (evento is not null) await PublicarIntentoAsync(evento, registro, motivos, punto.Nombre, ct);
         var problema = new ProblemDetails
         {
             Status = codigo,

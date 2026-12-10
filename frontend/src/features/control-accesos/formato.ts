@@ -28,7 +28,7 @@ export function motivosError(error: unknown): string[] {
 }
 
 export const TEXTO_ESTADO: Record<EstadoAcceso, string> = {
-  Pendiente: 'Pendiente de aprobación', Aprobada: 'Aprobado', Rechazada: 'Rechazado', Cancelada: 'Cancelado', Revocada: 'Revocado', Vencida: 'Vencido', Agotada: 'Agotado',
+  Pendiente: 'Pendiente', Aprobada: 'Aprobado', Rechazada: 'Rechazado', Cancelada: 'Cancelado', Revocada: 'Revocado', Vencida: 'Vencido', Agotada: 'Agotado',
 }
 export const TEXTO_VIGENCIA: Record<VigenciaAcceso, string> = {
   Vigente: 'Vigente', Programada: 'Programado', FueraDeHorario: 'Fuera de horario', Vencida: 'Vencido', Consumida: 'Utilizado', NoAplica: '',
@@ -56,6 +56,61 @@ export function condiciones(a: Pick<RegistroAcceso, 'modalidad' | 'fechaInicio' 
     default:
       return `Desde ${fecha(a.fechaInicio)}, sin fecha final${horario || ' · cualquier hora'}`
   }
+}
+
+// ---------- Formato compacto para tablas (2026-12-10) ----------
+// La tabla muestra un resumen corto en dos líneas (fechas + horario); el texto completo queda en `title` y en el detalle.
+
+const DIA_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+// Fecha ISO (AAAA-MM-DD) sin pasar por Date: no depende de la zona del navegador ni de la variante del locale.
+const diaMes = (iso: string) => `${iso.slice(8, 10)} ${MES_CORTO[Number(iso.slice(5, 7)) - 1] ?? ''}`
+const anio = (iso: string) => iso.slice(0, 4)
+
+/** «01 dic – 31 dic 2026», «27 oct 2026», «01 dic 2026 – 15 ene 2027» o «Desde 01 dic 2026». */
+export function rangoFechas(inicio: string, fin: string | null) {
+  if (!fin) return `Desde ${diaMes(inicio)} ${anio(inicio)}`
+  if (fin === inicio) return `${diaMes(inicio)} ${anio(inicio)}`
+  if (anio(inicio) === anio(fin)) return `${diaMes(inicio)} – ${diaMes(fin)} ${anio(fin)}`
+  return `${diaMes(inicio)} ${anio(inicio)} – ${diaMes(fin)} ${anio(fin)}`
+}
+
+/** Días consecutivos en rango: [1,2,3,4,5] → «Lun – Vie»; [1,3] → «Lun, Mié». */
+function textoDias(dias: number[]) {
+  const tramos: number[][] = []
+  for (const d of [...dias].sort((x, y) => x - y)) {
+    const ultimo = tramos[tramos.length - 1]
+    if (ultimo && d === ultimo[ultimo.length - 1]! + 1) ultimo.push(d)
+    else tramos.push([d])
+  }
+  return tramos.map((t) => t.length >= 3 ? `${DIA_CORTO[t[0]! - 1]} – ${DIA_CORTO[t[t.length - 1]! - 1]}` : t.map((d) => DIA_CORTO[d - 1]).join(', ')).join(', ')
+}
+
+/** Franjas agrupadas por horas iguales: «Lun – Vie, 07:00 – 17:00»; si hay varios grupos, el primero y «+N». */
+export function resumenFranjas(franjas: Franja[]) {
+  const porDia = new Map<number, string>()
+  for (const d of DIAS) {
+    const del = franjas.filter((f) => f.diaSemana === d.valor)
+    if (del.length) porDia.set(d.valor, del.map((f) => `${hora(f.horaInicio)} – ${hora(f.horaFin)}`).join(', '))
+  }
+  const grupos = new Map<string, number[]>()
+  for (const [dia, horas] of porDia) grupos.set(horas, [...(grupos.get(horas) ?? []), dia])
+  const lista = [...grupos.entries()]
+  if (!lista.length) return ''
+  const [horas, dias] = lista[0]!
+  return `${textoDias(dias)}, ${horas}${lista.length > 1 ? ` +${lista.length - 1}` : ''}`
+}
+
+/** Condiciones de un registro en dos piezas cortas para la tabla. `completo` va en el `title`. */
+export function condicionesCortas(a: Pick<RegistroAcceso, 'modalidad' | 'fechaInicio' | 'fechaFin' | 'horaInicio' | 'horaFin' | 'horario' | 'usaHorarioBase'>) {
+  const unDia = a.modalidad === 'Unica' || a.modalidad === 'Diaria'
+  const fechas = rangoFechas(a.fechaInicio, unDia ? a.fechaInicio : a.fechaFin)
+  const franjas = a.horario.length ? resumenFranjas(a.horario) : a.usaHorarioBase ? 'Horario base sin definir' : ''
+  let horario: string
+  if (a.modalidad === 'Temporal') horario = `${hora(a.horaInicio) || '00:00'} → ${hora(a.horaFin) || '23:59'}`
+  else if (unDia && a.horaInicio) horario = `${hora(a.horaInicio)} – ${hora(a.horaFin)}`
+  else horario = franjas || (unDia ? 'Todo el día' : 'Cualquier hora')
+  return { fechas, horario, completo: condiciones(a) }
 }
 
 /** Instante actual que se renueva cada `ms` (para mostrar «hace cuánto» sin volver a consultar). */

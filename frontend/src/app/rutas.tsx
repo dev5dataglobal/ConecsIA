@@ -8,6 +8,7 @@ import { ControlAccesosPage } from '../features/control-accesos/ControlAccesosPa
 import { RegistroPage } from '../features/registro/RegistroPage'
 import { IngresosPage } from '../features/registro/IngresosPage'
 import { ObjetosAccesoPage } from '../features/objetos-acceso/ObjetosAccesoPage'
+import { AlertasPage } from '../features/alertas/AlertasPage'
 import { CarnetPublicoPage } from '../features/carnet/CarnetPublicoPage'
 import { InvitacionPublicaPage } from '../features/invitacion/InvitacionPublicaPage'
 import { IngresarPage } from '../features/sesion/IngresarPage'
@@ -57,6 +58,9 @@ export const rutas: RouteObject[] = [
       { path: 'registro/ingresos', element: <RutaModulo codigo="registro"><IngresosPage /></RutaModulo> },
       // Personas volvió a ser un ítem propio del menú (ADR-036): la ruta usada por ADR-033 redirige.
       { path: 'registro/personas', element: <Navigate to="/personas" replace /> },
+      // Bandeja de alertas (RF-21): sin RutaModulo porque los destinatarios sin el módulo ven las alertas que recibieron;
+      // el servidor filtra por Alertas·Consultar + alcance o por destinatario.
+      { path: 'alertas', element: <AlertasPage /> },
       { path: 'administracion', element: <AdministracionInicio /> },
       ...SECCIONES.map((s) => ({
         path: `administracion/${s.id}`,

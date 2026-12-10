@@ -1,4 +1,4 @@
-namespace ConecsIA.Application.Seguridad;
+﻿namespace ConecsIA.Application.Seguridad;
 
 /// <summary>Códigos estables de app_modulos usados para autorizar. No dependen de etiquetas visibles.</summary>
 public static class CodigosModulo
@@ -13,6 +13,8 @@ public static class CodigosModulo
     public const string Vehiculos = "vehiculos";
     public const string Dispositivos = "dispositivos";
     public const string Alertas = "alertas";
+    /// <summary>Configuración de alertas y notificaciones: eventos, destinatarios, plantillas e historial de envíos (ADR-038).</summary>
+    public const string ConfigNotificaciones = "config_notificaciones";
     public const string Sedes = "sedes";
     public const string Auditoria = "auditoria";
     public const string Configuracion = "configuracion";

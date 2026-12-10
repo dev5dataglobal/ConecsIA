@@ -1,4 +1,4 @@
-using ConecsIA.Application.Interfaces;
+﻿using ConecsIA.Application.Interfaces;
 
 namespace ConecsIA.Application.Interfaces.Repositories;
 
@@ -28,7 +28,6 @@ public interface IUnitOfWork : IDisposable
     IModuloPermisoRepository ModuloPermisoRepository { get; }
     IMovimientoAccesoRepository MovimientoAccesoRepository { get; }
     INotificacionRepository NotificacionRepository { get; }
-    INotificacionDestinatarioRepository NotificacionDestinatarioRepository { get; }
     IOrganizacionRepository OrganizacionRepository { get; }
     IOrganizacionModuloRepository OrganizacionModuloRepository { get; }
     IOutboxRepository OutboxRepository { get; }

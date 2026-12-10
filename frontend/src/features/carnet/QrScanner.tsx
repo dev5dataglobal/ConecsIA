@@ -1,18 +1,19 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { Icono } from '../../shared/ui/Icono'
 import { extraerToken } from './apiCarnet'
 import './carnet.css'
 
 /**
- * Lector de QR para portería: cámara del dispositivo (html5-qrcode, se carga solo al activarla) o lector físico/teclado.
- * Un lector físico escribe el contenido del QR en el campo y envía Enter: el campo toma el foco al abrir la pantalla.
- * Devuelve siempre el token (acepta la URL completa). No decide nada: el servidor valida el token.
+ * Lector de QR para portería: cámara del dispositivo o imagen del código (captura o foto), ambas con html5-qrcode
+ * cargado bajo demanda. Devuelve siempre el token (acepta la URL completa). No decide nada: el servidor valida el token.
  */
 export function QrScanner({ onToken, deshabilitado = false }: { onToken: (token: string) => void; deshabilitado?: boolean }) {
   const idVisor = `qr-visor-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [camara, setCamara] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [manual, setManual] = useState('')
+  const idArchivo = `qr-archivo-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const [leyendo, setLeyendo] = useState(false)
+  const [arrastrando, setArrastrando] = useState(false)
   const ultimo = useRef('')
   const alLeer = useRef(onToken)
   alLeer.current = onToken
@@ -37,17 +38,43 @@ export function QrScanner({ onToken, deshabilitado = false }: { onToken: (token:
         detener = async () => { try { await lector.stop(); lector.clear() } catch { /* ya detenido */ } }
         if (!activo) await detener()
       } catch {
-        if (activo) { setError('No se pudo usar la cámara. Revisa el permiso del navegador o usa el campo de texto.'); setCamara(false) }
+        if (activo) { setError('No se pudo usar la cámara. Revisa el permiso del navegador o usa la carga de imagen.'); setCamara(false) }
       }
     })()
     return () => { activo = false; void detener?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camara, idVisor])
 
-  function enviarManual(e: FormEvent) {
+  async function leerImagen(archivo: File | undefined) {
+    if (!archivo || deshabilitado || leyendo) return
+    setError(null)
+    if (!archivo.type.startsWith('image/')) { setError('El archivo no es una imagen. Carga una captura o foto del código QR.'); return }
+    setLeyendo(true)
+    try {
+      const { Html5Qrcode } = await import('html5-qrcode')
+      const lector = new Html5Qrcode(idArchivo)
+      try {
+        ultimo.current = '' // una imagen cargada a propósito siempre se valida, aunque sea la misma
+        emitir(await lector.scanFile(archivo, false))
+      } finally {
+        try { lector.clear() } catch { /* nada que limpiar */ }
+      }
+    } catch {
+      setError('No se encontró un código QR legible en la imagen. Prueba con una captura más nítida o recortada.')
+    } finally {
+      setLeyendo(false)
+    }
+  }
+
+  function alElegir(e: ChangeEvent<HTMLInputElement>) {
+    void leerImagen(e.target.files?.[0])
+    e.target.value = '' // permite volver a cargar el mismo archivo
+  }
+
+  function alSoltar(e: DragEvent<HTMLLabelElement>) {
     e.preventDefault()
-    emitir(manual)
-    setManual('')
+    setArrastrando(false)
+    void leerImagen(e.dataTransfer.files?.[0])
   }
 
   return (
@@ -68,14 +95,18 @@ export function QrScanner({ onToken, deshabilitado = false }: { onToken: (token:
         <Icono nombre="camara" /> {camara ? 'Detener cámara' : 'Escanear con la cámara'}
       </button>
       {error && <p className="ad-mensaje" role="alert">{error}</p>}
-      <div className="vq-separador" aria-hidden="true"><span>o con lector físico</span></div>
-      <form className="vq-manual" onSubmit={enviarManual}>
-        <span className="vq-manual-icono" aria-hidden="true"><Icono nombre="buscar" /></span>
-        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- el lector físico escribe donde esté el foco */}
-        <input type="text" value={manual} onChange={(e) => setManual(e.target.value)} disabled={deshabilitado} autoComplete="off" spellCheck={false} autoFocus
-          aria-label="Código leído por un lector o pegado" placeholder="Escanea aquí o pega el código" />
-        <button type="submit" className="ad-boton" disabled={deshabilitado || !manual.trim()}>Validar</button>
-      </form>
+      <div className="vq-separador" aria-hidden="true"><span>o con una imagen</span></div>
+      <label className="vq-archivo" data-arrastrando={arrastrando || undefined} data-deshabilitado={deshabilitado || leyendo || undefined}
+        onDragOver={(e) => { e.preventDefault(); setArrastrando(true) }} onDragLeave={() => setArrastrando(false)} onDrop={alSoltar}>
+        <span className="vq-archivo-icono" aria-hidden="true"><Icono nombre="imagen" /></span>
+        <span className="vq-archivo-texto">
+          <strong>{leyendo ? 'Leyendo el código…' : 'Cargar imagen del código QR'}</strong>
+          <small>Arrastra aquí o elige una captura o foto (PNG, JPG)</small>
+        </span>
+        <input type="file" accept="image/*" className="vq-archivo-input" onChange={alElegir} disabled={deshabilitado || leyendo}
+          aria-label="Imagen del código QR" />
+      </label>
+      <div id={idArchivo} hidden />
     </section>
   )
 }

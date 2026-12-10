@@ -53,7 +53,7 @@ const SOLO_PERMISO = new Set(['visitas', 'autorizaciones'])
 const COMO_SECCION = new Set(SECCIONES.map((s) => s.codigo))
 
 /** Rutas con pantalla en este frontend; un módulo con otra ruta se muestra como «Pronto». */
-const RUTAS_IMPLEMENTADAS = new Set(['/dashboard', '/control-accesos', '/registro', '/personas', '/vehiculos', '/dispositivos'])
+const RUTAS_IMPLEMENTADAS = new Set(['/dashboard', '/control-accesos', '/registro', '/personas', '/vehiculos', '/dispositivos', '/alertas'])
 
 export function construirNavegacion(modulos: AppModulo[]): GrupoNavegacion[] {
   const grupos = new Map<string, ItemNavegacion[]>()

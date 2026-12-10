@@ -51,8 +51,6 @@
 .vq { display: grid; gap: 16px; }
 .vq-escaner { display: grid; gap: 12px; }
 .vq-visor { width: 100%; max-width: 420px; min-height: 0; border-radius: var(--ui-radio); overflow: hidden; }
-.vq-manual { display: flex; gap: 8px; flex-wrap: wrap; }
-.vq-manual input { flex: 1 1 220px; min-width: 0; }
 .vq-resultado { display: grid; gap: 12px; max-width: 420px; }
 .vq-acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
 .vq-movimientos { margin: 0; padding-left: 20px; font-size: 0.875rem; color: var(--ui-texto-2); }
@@ -190,7 +188,7 @@
 @media (prefers-reduced-motion: reduce) { .mr-girando { animation: none; } }
 
 /* Marca por sede (2026-12-02): selector de ámbito (general / sede) y campos heredados. */
-.mr-ambito { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); margin-bottom: 0.25rem; }
+.mr-ambito { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 760px) { .mr-ambito { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } }
 .mr-ambito-opcion {
   display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.75rem 1rem; border: 1px solid var(--ui-linea-suave); border-radius: var(--ui-radio);
@@ -207,7 +205,7 @@ button.mr-ambito-opcion:focus-visible { outline: 0; box-shadow: var(--ui-foco); 
 .mr-ambito-opcion[aria-pressed='true'] .mr-ambito-icono, .mr-ambito-opcion[data-activa] .mr-ambito-icono { background: var(--ui-degradado-marca); color: #fff; }
 .mr-ambito-sede { display: grid; gap: 0.375rem; flex: 1; min-width: 0; }
 .mr-ambito-sede .sel { width: 100%; }
-.mr-ambito-nota { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--ui-radio-sm); background: var(--ui-violeta-tenue); color: var(--ui-texto-2); font-size: 0.8125rem; line-height: 1.25rem; }
+.mr-ambito-nota { padding: 0.625rem 0.875rem; border-radius: var(--ui-radio-sm); background: var(--ui-violeta-tenue); color: var(--ui-texto-2); font-size: 0.8125rem; line-height: 1.25rem; }
 .mr-ambito-nota b { color: var(--ui-texto); font-weight: 600; }
 
 .mr-origen { margin-left: auto; padding: 0.125rem 0.5rem; border-radius: var(--ui-radio-xs); background: var(--ui-neutro-tenue); color: var(--ui-texto-3); font-size: 0.75rem; font-weight: 500; white-space: nowrap; }

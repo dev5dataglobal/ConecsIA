@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { NombreIcono } from '../../shared/ui/Icono'
 
-export type Seccion = 'usuarios' | 'perfiles' | 'organizaciones' | 'zonas-empresariales' | 'sedes' | 'puntos-acceso' | 'marca'
+export type Seccion = 'usuarios' | 'perfiles' | 'organizaciones' | 'zonas-empresariales' | 'sedes' | 'puntos-acceso' | 'marca' | 'notificaciones'
 
 export interface SeccionProps {
   /** Pestañas de navegación entre secciones (se muestran dentro de la cabecera). */
@@ -21,4 +21,5 @@ export const SECCIONES: { id: Seccion; codigo: string; etiqueta: string; icono: 
   { id: 'sedes', codigo: 'sedes', etiqueta: 'Sedes y áreas', icono: 'sede' },
   { id: 'puntos-acceso', codigo: 'sedes', etiqueta: 'Puntos de acceso', icono: 'ubicacion' },
   { id: 'marca', codigo: 'organizaciones', etiqueta: 'Marca y correo', icono: 'correo' },
+  { id: 'notificaciones', codigo: 'config_notificaciones', etiqueta: 'Alertas y notificaciones', icono: 'alertas' },
 ]

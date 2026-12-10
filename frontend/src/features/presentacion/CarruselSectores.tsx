@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { Icono } from '../../shared/ui/Icono'
 import { SECTORES } from './contenido'
 import { IlustracionSector } from './IlustracionSector'
+import { universo } from './universoBus'
 
 /** Distancia circular más corta entre i y el activo, en [-n/2, n/2]. */
 function desfase(i: number, activo: number, n: number) {
@@ -11,17 +11,31 @@ function desfase(i: number, activo: number, n: number) {
   return d
 }
 
+const Flecha = ({ atras = false }: { atras?: boolean }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d={atras ? 'M19 12H5m0 0 6 6m-6-6 6-6' : 'M5 12h14m0 0-6-6m6 6-6 6'}
+    />
+  </svg>
+)
+
 /**
- * Carrusel «Para quién»: tarjeta activa al centro, vecinas parcialmente visibles y ciclo continuo
- * entre la última y la primera. Botones, indicadores, flechas del teclado y gesto de deslizar.
- * Sin avance automático.
+ * Carrusel «Para quién» con profundidad 3D: la tarjeta activa al frente; las vecinas giran hacia el
+ * centro, se alejan y se atenúan. Ciclo continuo, botones, indicadores, teclado y gesto de deslizar.
+ * Sin avance automático. Cambiar de sector tiñe el núcleo 3D del fondo.
  */
-export function CarruselSectores() {
+export function CarruselSectores({ inicial = 2 }: { inicial?: number }) {
   const n = SECTORES.length
-  const [activo, setActivo] = useState(0)
+  const [activo, setActivo] = useState(inicial)
   const gesto = useRef<{ x: number; y: number; id: number } | null>(null)
 
-  const ir = (i: number) => setActivo(((i % n) + n) % n)
+  const ir = (i: number) => {
+    const destino = ((i % n) + n) % n
+    setActivo(destino)
+    universo.tinte(destino)
+  }
 
   function tecla(e: KeyboardEvent) {
     if (e.key === 'ArrowRight') ir(activo + 1)
@@ -66,14 +80,13 @@ export function CarruselSectores() {
       >
         {SECTORES.map((s, i) => {
           const d = desfase(i, activo, n)
-          const visible = Math.abs(d) <= 2
           const central = d === 0
           return (
             <article
               key={s.nombre}
-              className={`lp-cs-tarjeta lp-cs-${s.acento}`}
+              className="lp-cs-tarjeta"
               data-central={central || undefined}
-              data-oculta={!visible || undefined}
+              data-oculta={Math.abs(d) > 2 || undefined}
               style={{ '--d': d, '--ad': Math.abs(d) } as CSSProperties}
               role="group"
               aria-roledescription="diapositiva"
@@ -81,13 +94,29 @@ export function CarruselSectores() {
               aria-hidden={!central || undefined}
               onClick={central ? undefined : () => ir(i)}
             >
+              <span className="lp-cs-aura" aria-hidden="true" />
+              <div className="lp-cs-cab">
+                <span className="lp-mono">
+                  {String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
+                </span>
+                {central && (
+                  <span className="lp-cs-insignia">
+                    <i aria-hidden="true" />
+                    Seleccionado
+                  </span>
+                )}
+              </div>
               <IlustracionSector escena={s.escena} />
-              <span className="lp-cs-velo" aria-hidden="true" />
-              <Icono nombre={s.icono} className="lp-cs-icono" />
-              {central && <span className="lp-cs-insignia">Seleccionado</span>}
               <div className="lp-cs-texto">
                 <h3>{s.nombre}</h3>
                 <p>{s.ejemplo}</p>
+                <ol className="lp-cs-flujo" aria-label="Flujo de acceso">
+                  {s.flujo.map((paso) => (
+                    <li key={paso}>
+                      <span>{paso}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </article>
           )
@@ -110,25 +139,27 @@ export function CarruselSectores() {
             />
           ))}
         </div>
-        <span className="lp-cs-contador ui-sello" aria-hidden="true">
+        <span className="lp-cs-contador lp-mono" aria-hidden="true">
           <b>{activo + 1}</b> / {n}
         </span>
-        <button
-          type="button"
-          className="lp-cs-btn"
-          aria-label="Tipo de organización anterior"
-          onClick={() => ir(activo - 1)}
-        >
-          <Icono nombre="flecha" className="lp-icono lp-girar" />
-        </button>
-        <button
-          type="button"
-          className="lp-cs-btn lp-cs-btn-sig"
-          aria-label="Tipo de organización siguiente"
-          onClick={() => ir(activo + 1)}
-        >
-          <Icono nombre="flecha" className="lp-icono" />
-        </button>
+        <div className="lp-cs-flechas">
+          <button
+            type="button"
+            className="lp-cs-btn"
+            aria-label="Tipo de organización anterior"
+            onClick={() => ir(activo - 1)}
+          >
+            <Flecha atras />
+          </button>
+          <button
+            type="button"
+            className="lp-cs-btn"
+            aria-label="Tipo de organización siguiente"
+            onClick={() => ir(activo + 1)}
+          >
+            <Flecha />
+          </button>
+        </div>
       </div>
     </div>
   )

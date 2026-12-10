@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { Icono, type NombreIcono } from '../../shared/ui/Icono'
 import { Selector } from '../../shared/ui/Selector'
 import { Campo, Dialogo, EstadoConsulta } from '../administracion/componentes'
-import { mensajeError } from '../administracion/utilidades'
+import { iniciales, mensajeError } from '../administracion/utilidades'
 import { useAcciones } from '../modulos/apiModulos'
 import { consultarNotificacionesAcceso, reenviarCorreoAcceso } from '../carnet/apiCarnet'
 import {
   consultarAcceso, consultarBitacora, decidirAcceso, decidirObjeto, nuevaClave, registrarEntrada, registrarMovimientoObjeto, textoModalidad,
-  type AccionObjeto, type AccionRegistro, type EstadoAcceso, type ObjetoAcceso, type OpcionesAcceso, type RegistroAcceso, type VigenciaAcceso,
+  DIAS, type AccionObjeto, type AccionRegistro, type EstadoAcceso, type ObjetoAcceso, type OpcionesAcceso, type RegistroAcceso, type VigenciaAcceso,
 } from './apiControlAccesos'
-import { condiciones, enSede, instante, motivosError, TEXTO_ESTADO, TEXTO_VIGENCIA } from './formato'
+import { condiciones, condicionesCortas, enSede, instante, motivosError, TEXTO_ESTADO, TEXTO_VIGENCIA } from './formato'
 import { EstadoInvitacionEtiqueta, InvitacionAcceso } from './InvitacionAcceso'
 
 export function EstadoAccesoEtiqueta({ estado, vigencia }: { estado: EstadoAcceso; vigencia?: VigenciaAcceso }) {
@@ -26,6 +26,26 @@ export function EstadoAccesoEtiqueta({ estado, vigencia }: { estado: EstadoAcces
 /** Ícono de bloque del detalle en una baldosa violeta tenue (decorativo, aria-hidden). */
 function IconoBloque({ nombre }: { nombre: NombreIcono }) {
   return <Icono nombre={nombre} className="dt-icono" />
+}
+
+/** Instante del último cambio conocido: creación, decisión o la transición más reciente. */
+function ultimoCambio(a: RegistroAcceso) {
+  return [a.creadoEn, a.decididoEn, ...(a.historial ?? []).map((t) => t.ocurridoEn)].filter((x): x is string => Boolean(x))
+    .reduce((m, x) => (new Date(x) > new Date(m) ? x : m))
+}
+
+/** Resumen de la decisión: quién decidió y en qué estado quedó el registro (o si sigue pendiente). */
+function estadoDecision(a: RegistroAcceso) {
+  const estado = TEXTO_ESTADO[a.estado] ?? a.estado
+  if (a.estado === 'Pendiente') return 'Pendiente de decisión'
+  if (a.decididoPor) return `${estado} por ${a.decididoPor}`
+  if (a.origen === 'Politica') return `${estado} por política de la categoría`
+  return estado
+}
+
+/** Chip con el usuario que hizo el cambio o registró el movimiento. */
+function Actor({ nombre }: { nombre: string }) {
+  return <span className="dt-actor"><Icono nombre="perfil" />{nombre}</span>
 }
 
 const ACCIONES: Record<AccionRegistro, { titulo: string; boton: string; exitoso: string; motivo: string | null; peligro: boolean }> = {
@@ -111,10 +131,11 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
   ]
 
   return (
-    <Dialogo titulo={a ? a.persona : 'Registro de acceso'} eyebrow={a ? `${a.categoria ?? 'Acceso'} · ${textoModalidad(a.modalidad).toLowerCase()} #${a.idAutorizacion}` : 'Registro de acceso'}
+    <Dialogo titulo={a ? `Detalle de acceso #${a.idAutorizacion} · ${a.persona}` : 'Detalle de acceso'} eyebrow="Control de accesos"
       icono="accesos" ancho="matriz" onClose={onClose} onSubmit={(e) => e.preventDefault()}
       pie={(
         <>
+          {a && <span className="dt-actualizado">Última actualización: <span className="ui-sello">{instante(ultimoCambio(a))}</span></span>}
           <button type="button" className="ad-boton-sec" onClick={onClose}>Cerrar</button>
           {accion === null && disponibles.map((x) => (
             <button key={x} type="button" className={ACCIONES[x].peligro ? 'ad-boton-sec au-peligro' : 'ad-boton'} onClick={() => { decidir.reset(); setAccion(x) }}>{ACCIONES[x].boton}</button>
@@ -124,27 +145,56 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
       <EstadoConsulta loading={detalle.isLoading} error={detalle.error} empty={false} vacio="" />
       {a && (
         <>
-          <dl className="dt-franja">
-            <div><dt>Estado</dt><dd><EstadoAccesoEtiqueta estado={a.estado} vigencia={a.vigencia} />{a.dentro && <span className="au-vigencia ca-dentro" data-vigencia="Vigente">Dentro</span>}{a.invitacion && <EstadoInvitacionEtiqueta estado={a.invitacion.estado} />}</dd></div>
-            <div><dt>Persona</dt><dd>{a.persona} <small>· {a.documentoPersona}</small></dd></div>
-            <div><dt>Permanencia</dt><dd>{textoModalidad(a.modalidad)}{a.cupoIngresos ? <small> · {a.ingresosConsumidos}/{a.cupoIngresos} ingreso{a.cupoIngresos === 1 ? '' : 's'}</small> : null}</dd></div>
-          </dl>
+          <div className="dt-perfil">
+            <span className="dt-perfil-avatar" aria-hidden="true">{iniciales(a.persona)}</span>
+            <div className="dt-perfil-texto">
+              <strong>{a.persona}</strong>
+              <span>
+                {a.categoria ?? `Acceso ${textoModalidad(a.modalidad).toLowerCase()}`} · {textoModalidad(a.modalidad)}
+                {a.cupoIngresos ? ` · ${a.ingresosConsumidos}/${a.cupoIngresos} ingreso${a.cupoIngresos === 1 ? '' : 's'}` : ''}
+              </span>
+              <span className="dt-perfil-doc"><Icono nombre="personas" />{a.documentoPersona}</span>
+            </div>
+            <div className="dt-perfil-estado">
+              <EstadoAccesoEtiqueta estado={a.estado} vigencia={a.vigencia} />
+              {a.dentro && <span className="au-vigencia ca-dentro" data-vigencia="Vigente">Dentro</span>}
+              {a.invitacion && <EstadoInvitacionEtiqueta estado={a.invitacion.estado} />}
+            </div>
+          </div>
           <div className="dt-bloques">
             <section className="dt-bloque" aria-label="Acceso autorizado">
-              <h3><IconoBloque nombre="sede" />Acceso autorizado</h3>
+              <h3><IconoBloque nombre="autorizaciones" />Acceso autorizado</h3>
               <dl>
-                <div><dt>Sede y destino</dt><dd>{a.sede}<small>{a.area}</small></dd></div>
-                <div><dt>Condiciones</dt><dd>{condiciones(a)}</dd></div>
+                <div><dt>Sede y destino</dt><dd className="dt-linea-icono"><Icono nombre="ubicacion" /><span>{a.sede} · {a.area}</span></dd></div>
+                <div>
+                  <dt>Vigencia y condiciones</dt>
+                  <dd className="dt-linea-icono" title={condiciones(a)}><Icono nombre="calendario" /><span>{condicionesCortas(a).fechas}</span></dd>
+                  <dd className="dt-linea-icono"><Icono nombre="reloj" /><span>{condicionesCortas(a).horario}</span></dd>
+                  {a.horario.length > 0 && (
+                    <dd className="dt-dias" aria-label="Días autorizados">
+                      {DIAS.map((d) => {
+                        const activo = a.horario.some((f) => f.diaSemana === d.valor)
+                        return <span key={d.valor} data-activo={activo || undefined} title={d.texto}>{d.texto.slice(0, 3)}</span>
+                      })}
+                    </dd>
+                  )}
+                </div>
               </dl>
             </section>
             <section className="dt-bloque" aria-label="Trazabilidad">
               <h3><IconoBloque nombre="documento" />Trazabilidad</h3>
               <dl>
-                <div><dt>Anfitrión</dt><dd>{a.anfitrion ?? '—'}</dd></div>
-                <div><dt>Registrado por</dt><dd>{a.creadoPor ?? '—'}<small className="ui-sello">{instante(a.creadoEn)}{a.origen === 'Migracion' ? ' · migrado' : ''}</small></dd></div>
-                {(a.decididoPor || a.origen === 'Politica') && (
-                  <div><dt>Decidido por</dt><dd>{a.decididoPor ?? 'Política de la categoría'}<small className="ui-sello">{a.decididoEn && instante(a.decididoEn)}</small></dd></div>
-                )}
+                <div><dt>Anfitrión</dt><dd className="dt-linea-icono"><Icono nombre="perfil" /><span>{a.anfitrion ?? '—'}</span></dd></div>
+                <div>
+                  <dt>Fecha de registro</dt>
+                  <dd className="dt-linea-icono"><Icono nombre="calendario" /><span><span className="ui-sello">{instante(a.creadoEn)}</span>{a.origen === 'Migracion' ? ' · migrado' : ''}</span></dd>
+                  <dd className="dt-linea-icono dt-linea-sub"><span>Registrado por {a.creadoPor ?? '—'}</span></dd>
+                </div>
+                <div>
+                  <dt>Estado de decisión</dt>
+                  <dd className="dt-linea-icono"><Icono nombre={a.estado === 'Pendiente' ? 'reloj' : 'check'} /><span>{estadoDecision(a)}</span></dd>
+                  {a.decididoEn && <dd className="dt-linea-icono dt-linea-sub"><span className="ui-sello">{instante(a.decididoEn)}</span></dd>}
+                </div>
               </dl>
             </section>
           </div>
@@ -176,54 +226,77 @@ export function DetalleAcceso({ id, opciones, onClose, onAviso }: { id: number; 
               {decidir.error && <p className="ad-mensaje" role="alert">{mensajeError(decidir.error)}</p>}
               <div className="pe-subacciones">
                 <button type="button" className="ad-boton-sec" onClick={() => { setAccion(null); setErrorMotivo(null) }}>Volver</button>
-                <button type="button" className="ad-boton" onClick={confirmar} disabled={decidir.isPending}>{decidir.isPending ? 'Guardando…' : `Confirmar: ${ACCIONES[accion].boton.toLowerCase()}`}</button>
+                <button type="button" className={ACCIONES[accion].peligro ? 'ad-boton-peligro' : 'ad-boton'} onClick={confirmar} disabled={decidir.isPending}>{decidir.isPending ? 'Guardando…' : `Confirmar: ${ACCIONES[accion].boton.toLowerCase()}`}</button>
               </div>
             </div>
           )}
           {a.estado === 'Aprobada' && !a.dentro && control.anadir && <EntradaAcceso acceso={a} opciones={opciones} onRegistrada={(m) => { refrescar(); onAviso(m) }} />}
           {a.estado === 'Aprobada' && control.consultar && <CorreoAcceso id={a.idAutorizacion} puedeReenviar={control.editar} onAviso={onAviso} />}
           <ObjetosAcceso acceso={a} opciones={opciones} puedeDecidir={autorizaciones.editar} onCambio={(r, m) => { refrescar(r); onAviso(m) }} />
-          <section className="dt-bloque" aria-label="Historial de estados">
-            <h3><IconoBloque nombre="reloj" />Historial de estados</h3>
-            <ol className="dt-linea">
-              {(a.historial ?? []).map((t, i) => (
-                <li key={i} data-tono={t.estadoNuevo === 'Rechazada' || t.estadoNuevo === 'Revocada' || t.estadoNuevo === 'Cancelada' ? 'rechazo' : undefined}>
-                  <strong>{t.estadoAnterior ? `${TEXTO_ESTADO[t.estadoAnterior as EstadoAcceso] ?? t.estadoAnterior} → ${TEXTO_ESTADO[t.estadoNuevo as EstadoAcceso] ?? t.estadoNuevo}` : `Registrado (${TEXTO_ESTADO[t.estadoNuevo as EstadoAcceso] ?? t.estadoNuevo})`}</strong>
-                  <small className="ui-sello">{t.actor ?? 'Sistema'} · {instante(t.ocurridoEn)}</small>
-                  {t.observacion && <p className="dt-nota">{t.observacion}</p>}
-                </li>
-              ))}
-            </ol>
-          </section>
-          {(a.movimientos?.length ?? 0) > 0 && (
-            <section className="dt-bloque" aria-label="Movimientos">
-              <h3><IconoBloque nombre="accesos" />Entradas, salidas e intentos</h3>
-              <ol className="dt-linea">
-                {a.movimientos!.map((m) => (
-                  <li key={m.idMovimiento} data-tono={m.resultado === 'Denegado' ? 'rechazo' : m.idMovimiento === entradaVigente ? 'vigente' : 'violeta'}>
-                    <strong>{m.tipoMovimiento}{m.resultado === 'Denegado' ? ' denegada' : ''} · {m.puntoAcceso}</strong>
-                    <small className="ui-sello">{enSede(m.ocurridoEn, a.zonaHoraria)} · {m.operador ?? '—'}</small>
-                    {m.motivo && <p className="dt-nota">{m.motivo}</p>}
+          <div className="dt-historiales">
+            <section className="dt-bloque" aria-label="Historial de estados">
+              <h3><IconoBloque nombre="reloj" />Historial de estados</h3>
+              <ol className="dt-linea dt-linea-estados">
+                {(a.historial ?? []).map((t, i) => (
+                  <li key={i} data-tono={t.estadoNuevo === 'Rechazada' || t.estadoNuevo === 'Revocada' || t.estadoNuevo === 'Cancelada' ? 'rechazo' : t.estadoNuevo === 'Aprobada' ? 'aprobado' : undefined}>
+                    <strong>{t.estadoAnterior ? `${TEXTO_ESTADO[t.estadoAnterior as EstadoAcceso] ?? t.estadoAnterior} → ${TEXTO_ESTADO[t.estadoNuevo as EstadoAcceso] ?? t.estadoNuevo}` : `Registrado (${TEXTO_ESTADO[t.estadoNuevo as EstadoAcceso] ?? t.estadoNuevo})`}</strong>
+                    <small className="ui-sello">{instante(t.ocurridoEn)}</small>
+                    <Actor nombre={t.actor ?? 'Sistema'} />
+                    {t.observacion && (
+                      <div className="dt-nota dt-nota-titulada" data-tono={t.estadoNuevo === 'Rechazada' || t.estadoNuevo === 'Revocada' || t.estadoNuevo === 'Cancelada' ? 'rechazo' : undefined}>
+                        <span><Icono nombre="mensaje" />{t.estadoAnterior ? 'Observación' : 'Motivo'}</span>
+                        <p>{t.observacion}</p>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>
             </section>
-          )}
-          <section className="dt-bloque" aria-label="Bitácora">
-            <h3><IconoBloque nombre="reportes" />Bitácora</h3>
-            <button type="button" className="ad-enlace" aria-expanded={verBitacora} onClick={() => setVerBitacora((v) => !v)}>{verBitacora ? 'Ocultar bitácora' : 'Ver bitácora completa (inmutable)'}</button>
-            {verBitacora && <EstadoConsulta loading={bitacora.isLoading} error={bitacora.error} empty={!bitacora.data?.length} vacio="Sin eventos." />}
-            {verBitacora && bitacora.data && bitacora.data.length > 0 && (
-              <ol className="dt-linea" aria-label="Eventos de la bitácora">
-                {bitacora.data.map((e) => (
-                  <li key={e.idAuditoria} data-tono={e.resultado === 'Denegado' || e.resultado === 'Rechazado' ? 'rechazo' : e.resultado === 'Alerta' ? 'violeta' : undefined}>
-                    <strong>{TEXTO_EVENTO[e.accion] ?? e.accion}{e.entidad !== 'Autorizacion' && e.entidad !== 'InvitacionAcceso' ? ` · ${e.entidad === 'AutorizacionObjeto' ? 'objeto' : e.entidad.toLowerCase()} #${e.idRegistro}` : ''}{e.resultado !== 'Exitoso' ? ` (${e.resultado.toLowerCase()})` : ''}</strong>
-                    <small className="ui-sello">{e.usuario ?? (['AceptarInvitacion', 'RechazarInvitacion', 'ReportarInconsistencia'].includes(e.accion) ? 'Visitante' : 'Sistema')} · {instante(e.ocurridoEn)}{e.direccionIp ? ` · IP ${e.direccionIp}` : ''}</small>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+            <div className="dt-historiales-lado">
+              <section className="dt-bloque" aria-label="Movimientos">
+                <h3><IconoBloque nombre="accesos" />Entradas, salidas e intentos</h3>
+                {(a.movimientos?.length ?? 0) === 0 && <p className="dt-vacio">Aún no hay entradas ni salidas.</p>}
+                {(a.movimientos?.length ?? 0) > 0 && (
+                  <ol className="dt-movimientos">
+                    {a.movimientos!.map((m) => {
+                      const denegado = m.resultado === 'Denegado'
+                      return (
+                        <li key={m.idMovimiento} className="dt-movimiento" data-tipo={m.tipoMovimiento} data-tono={denegado ? 'rechazo' : m.idMovimiento === entradaVigente ? 'vigente' : undefined}>
+                          <span className="dt-movimiento-icono" aria-hidden="true"><Icono nombre={m.tipoMovimiento === 'Entrada' ? 'accesos' : 'salir'} /></span>
+                          <div>
+                            <strong>{m.tipoMovimiento}{denegado ? ' denegada' : ''} · {m.puntoAcceso}</strong>
+                            <small className="ui-sello">{enSede(m.ocurridoEn, a.zonaHoraria)}</small>
+                            <Actor nombre={m.operador ?? '—'} />
+                            <span className="dt-resultado">{denegado ? 'Denegado' : m.idMovimiento === entradaVigente ? 'Exitoso · sigue dentro' : 'Exitoso'}</span>
+                            {m.motivo && <p className="dt-nota">{m.motivo}</p>}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </section>
+              <section className="dt-bloque dt-bitacora" aria-label="Bitácora">
+                <button type="button" className="dt-bitacora-boton" aria-expanded={verBitacora} onClick={() => setVerBitacora((v) => !v)}>
+                  <span className="dt-movimiento-icono" aria-hidden="true"><Icono nombre="documento" /></span>
+                  <span><strong>Bitácora de seguridad</strong><small>{verBitacora ? 'Ocultar bitácora' : 'Ver bitácora completa (inmutable)'}</small></span>
+                  <Icono nombre={verBitacora ? 'chevron' : 'derecha'} className="dt-bitacora-flecha" />
+                </button>
+                {verBitacora && <EstadoConsulta loading={bitacora.isLoading} error={bitacora.error} empty={!bitacora.data?.length} vacio="Sin eventos." />}
+                {verBitacora && bitacora.data && bitacora.data.length > 0 && (
+                  <ol className="dt-linea" aria-label="Eventos de la bitácora">
+                    {bitacora.data.map((e) => (
+                      <li key={e.idAuditoria} data-tono={e.resultado === 'Denegado' || e.resultado === 'Rechazado' ? 'rechazo' : e.resultado === 'Alerta' ? 'violeta' : undefined}>
+                        <strong>{TEXTO_EVENTO[e.accion] ?? e.accion}{e.entidad !== 'Autorizacion' && e.entidad !== 'InvitacionAcceso' ? ` · ${e.entidad === 'AutorizacionObjeto' ? 'objeto' : e.entidad.toLowerCase()} #${e.idRegistro}` : ''}{e.resultado !== 'Exitoso' ? ` (${e.resultado.toLowerCase()})` : ''}</strong>
+                        <small className="ui-sello">{instante(e.ocurridoEn)}{e.direccionIp ? ` · IP ${e.direccionIp}` : ''}</small>
+                        <Actor nombre={e.usuario ?? (['AceptarInvitacion', 'RechazarInvitacion', 'ReportarInconsistencia'].includes(e.accion) ? 'Visitante' : 'Sistema')} />
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+            </div>
+          </div>
         </>
       )}
     </Dialogo>

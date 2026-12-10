@@ -15,14 +15,14 @@ import './controlAccesos.css'
 import {
   ESTADOS_INVITACION, MODALIDADES, consultarAccesos, consultarHistorial, consultarResumenInvitaciones, consultarObjetosDentro, consultarOpcionesAcceso, consultarPresencia, nuevaClave, registrarMovimientoObjeto,
   consultarReporteHistorial, textoModalidad,
-  type FiltrosHistorial, type ObjetoDentro, type OpcionesAcceso, type Presencia,
+  type FiltrosHistorial, type ObjetoDentro, type OpcionesAcceso, type Presencia, type RegistroAcceso,
 } from './apiControlAccesos'
 import { DetalleAcceso, EstadoAccesoEtiqueta } from './DetalleAcceso'
 import { EstadoInvitacionEtiqueta } from './InvitacionAcceso'
 import { SalidaPersona } from './SalidaPersona'
 import { GestionarAccesoPersona } from './GestionarAccesoPersona'
 import { NuevoAcceso } from './NuevoAcceso'
-import { condiciones, duracion, enSede, motivosError, useAhora } from './formato'
+import { condicionesCortas, duracion, enSede, motivosError, useAhora } from './formato'
 
 /*
  * Control de accesos unificado (ADR-029): un solo módulo y un solo punto de creación del registro de acceso. Las
@@ -159,7 +159,7 @@ function Registros({ pestanas, resumen, opciones, avisar, estado, setEstado: asi
 
   return (
     <Marco titulo="Control de accesos" migas="Operación" pestanas={pestanas} resumen={resumen}
-      descripcion="Registro único de accesos de personas, con su categoría, tipo de permanencia, horario, vehículos y dispositivos. Aprobado no es vigente: cada entrada valida fecha, horario y cupo."
+      descripcion="Gestión y registro único de acceso para personas, vehículos y dispositivos."
       accion={acciones.anadir && (
         <div className="ad-herramientas">
           <BotonNuevo texto="Nuevo acceso" onClick={() => setNueva(true)} disabled={!opciones} />
@@ -201,15 +201,23 @@ function Registros({ pestanas, resumen, opciones, avisar, estado, setEstado: asi
                 {datos.registros.map((a) => (
                   <tr key={a.idAutorizacion}>
                     <td><CeldaPersona nombre={a.persona} detalle={`${a.documentoPersona}${a.personaActiva ? '' : ' · inactiva'}`} /></td>
-                    <td>{a.categoria ? <span className="ca-categoria" data-flujo={a.flujoAprobacion ?? ''}><Icono nombre="actualizar" />{a.categoria}</span> : '—'}<small className="au-sub">{textoModalidad(a.modalidad)}</small></td>
                     <td>
-                      <span className="ad-dato"><Icono nombre="visitas" />{condiciones(a)}</span>
-                      {a.objetos.length > 0 && <span className="ad-dato ad-dato-sub"><Icono nombre="vehiculos" />{a.objetos.length} vehículo(s)/dispositivo(s)</span>}
+                      {a.categoria ? <span className="ca-categoria" data-flujo={a.flujoAprobacion ?? ''}><Icono nombre="actualizar" />{a.categoria}</span> : <span className="ad-tenue">—</span>}
+                      <small className="au-sub">{textoModalidad(a.modalidad)}</small>
                     </td>
-                    <td><span className="ad-dato"><Icono nombre="sede" /><span>{a.sede}<small className="au-sub">{a.area}{a.anfitrion ? ` · ${a.anfitrion}` : ''}</small></span></span></td>
+                    <td><CeldaCondiciones a={a} /></td>
+                    <td title={a.anfitrion ? `Recibe: ${a.anfitrion}` : undefined}>
+                      <span className="ca-celda">
+                        <strong className="ca-principal">{a.sede}</strong>
+                        {a.area && <span className="ca-chip" data-tono="neutro">{a.area}</span>}
+                      </span>
+                    </td>
                     <td>
-                      <EstadoAccesoEtiqueta estado={a.estado} vigencia={a.vigencia} />{a.dentro && <small className="au-sub ca-dentro">Dentro</small>}
-                      {a.invitacion && <span className="au-sub inv-fila"><EstadoInvitacionEtiqueta estado={a.invitacion.estado} />{a.invitacion.inconsistenciasPendientes > 0 ? ` ${a.invitacion.inconsistenciasPendientes} por corregir` : ''}</span>}
+                      <span className="ca-celda">
+                        <EstadoAccesoEtiqueta estado={a.estado} vigencia={a.vigencia} />
+                        {a.dentro && <small className="au-sub ca-dentro">Dentro</small>}
+                        {a.invitacion && <span className="au-sub inv-fila"><EstadoInvitacionEtiqueta estado={a.invitacion.estado} />{a.invitacion.inconsistenciasPendientes > 0 ? ` ${a.invitacion.inconsistenciasPendientes} por corregir` : ''}</span>}
+                      </span>
                     </td>
                     <td className="ad-acciones"><BotonIcono etiqueta={`Ver acceso de ${a.persona}`} icono="flecha" onClick={() => setDetalle(a.idAutorizacion)} /></td>
                   </tr>
@@ -232,6 +240,25 @@ function Registros({ pestanas, resumen, opciones, avisar, estado, setEstado: asi
       )}
       {detalleAbierto !== null && <DetalleAcceso key={detalleAbierto} id={detalleAbierto} opciones={opciones} onClose={cerrarDetalle} onAviso={avisar} />}
     </Marco>
+  )
+}
+
+/** Condiciones en dos líneas cortas: fechas y horario. El texto completo queda en el `title`. */
+function CeldaCondiciones({ a }: { a: RegistroAcceso }) {
+  const c = condicionesCortas(a)
+  const n = a.objetos.length
+  return (
+    <span className="ca-celda" title={c.completo}>
+      <span className="ca-principal ca-fechas">{c.fechas}</span>
+      <span className="ca-chips">
+        <span className="ca-chip"><Icono nombre="calendario" />{c.horario}</span>
+        {n > 0 && (
+          <span className="ca-chip" title={`${n} vehículo(s) o dispositivo(s)`}>
+            <Icono nombre="vehiculos" />{n}<span className="sr-only"> vehículo(s) o dispositivo(s)</span>
+          </span>
+        )}
+      </span>
+    </span>
   )
 }
 
@@ -493,7 +520,9 @@ function Historial({ pestanas, resumen, opciones }: { pestanas: ReactNode; resum
                         ? <span className="hi-placas">{m.vehiculos.map((v) => <span key={v} className="hi-placa-tag" data-coincide={(placa && normalizarPlaca(v).includes(placa)) || undefined}>{v}</span>)}</span>
                         : <span className="ad-tenue">—</span>}
                     </td>
-                    <td>{m.sede}<small className="au-sub">{m.area ?? ''}{m.anfitrion ? ` · ${m.anfitrion}` : ''}</small></td>
+                    <td title={m.anfitrion ? `Recibe: ${m.anfitrion}` : undefined}>
+                      <span className="ca-celda"><strong className="ca-principal">{m.sede}</strong>{m.area && <span className="ca-chip" data-tono="neutro">{m.area}</span>}</span>
+                    </td>
                     <td>{m.puntoAcceso}<small className="au-sub">{m.operador ?? '—'}</small></td>
                   </tr>
                 ))}

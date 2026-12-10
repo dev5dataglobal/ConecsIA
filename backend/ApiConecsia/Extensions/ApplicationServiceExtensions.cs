@@ -1,4 +1,4 @@
-using ConecsIA.Application.Interfaces.Repositories;
+﻿using ConecsIA.Application.Interfaces.Repositories;
 using ConecsIA.Infrastructure.Repositories;
 using ConecsIA.Infrastructure.UnitOfWork;
 using ApiConecsia.Services;
@@ -51,6 +51,13 @@ public static class ApplicationServiceExtensions
         services.AddScoped<EnvioAccesoService>();
         services.AddScoped<ProcesadorOutboxLote>();
         services.AddHostedService<ProcesadorOutbox>();
+        // Motor centralizado de alertas y notificaciones (RF-21/RF-22, ADR-038).
+        services.AddScoped<ApiConecsia.Services.Notificaciones.PublicadorEventos>();
+        services.AddScoped<ApiConecsia.Services.Notificaciones.ContextoEventos>();
+        services.AddScoped<ApiConecsia.Services.Notificaciones.MotorNotificaciones>();
+        services.AddScoped<ApiConecsia.Services.Notificaciones.EnvioNotificacionesService>();
+        services.AddScoped<ApiConecsia.Services.Notificaciones.ProgramadorNotificacionesLote>();
+        services.AddHostedService<ApiConecsia.Services.Notificaciones.ProgramadorNotificaciones>();
         services.AddHttpContextAccessor();
         services.AddScoped<IOrganizationContext, OrganizationContext>();
 

@@ -49,6 +49,7 @@ Decisiones técnicas extraídas de las decisiones implícitas del [[PRD v0.1]] (
 | [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]] | dominio | **Implementado 2026-12-02** (solicitud del usuario; diseño del agente por revisar) | D-73..D-76 |
 | [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]] | frontend | **Implementado 2026-12-03** (solicitud del usuario) | D-70 |
 | [[ADR-037 Preautorizaciones e invitaciones]] | dominio | **Implementado 2026-12-07** (solicitud del usuario RF-12; diseño del agente por revisar) | D-77..D-83 |
+| [[ADR-038 Motor centralizado de alertas y notificaciones]] | backend/dominio | **Implementado 2026-12-07** (solicitud del usuario RF-21/RF-22; diseño del agente por revisar) | D-12, D-84..D-93 |
 
 ## Origen de cada propuesta
 - **Propuesta explícita del PRD:** ADR-001, 002, 003, 004, 007, 008, 009, 010, 011, 012, 013, 014, 019 (el PRD ya las enuncia; aquí se concretan).

@@ -22,7 +22,6 @@ public sealed class MappingProfiles : Profile
         CreateMap<RestriccionAcceso, RestriccionAccesoDto>().ReverseMap();
         CreateMap<PlantillaRolPermiso, PlantillaRolPermisoDto>().ReverseMap();
         CreateMap<PlantillaRol, PlantillaRolDto>().ReverseMap();
-        CreateMap<PlantillaNotificacion, PlantillaNotificacionDto>().ReverseMap();
         CreateMap<PlanModulo, PlanModuloDto>().ReverseMap();
         CreateMap<Plan, PlanDto>().ReverseMap();
         CreateMap<PersonaVehiculo, PersonaVehiculoDto>().ReverseMap();
@@ -34,8 +33,6 @@ public sealed class MappingProfiles : Profile
         CreateMap<Outbox, OutboxDto>().ReverseMap();
         CreateMap<OrganizacionModulo, OrganizacionModuloDto>().ReverseMap();
         CreateMap<Organizacion, OrganizacionDto>().ReverseMap();
-        CreateMap<Notificacion, NotificacionDto>().ReverseMap();
-        CreateMap<NotificacionDestinatario, NotificacionDestinatarioDto>().ReverseMap();
         CreateMap<MovimientoAcceso, MovimientoAccesoDto>().ReverseMap();
         CreateMap<Modulo, ModuloDto>().ReverseMap();
         CreateMap<MembresiaSede, MembresiaSedeDto>().ReverseMap();
@@ -52,7 +49,5 @@ public sealed class MappingProfiles : Profile
         CreateMap<Auditoria, AuditoriaDto>().ReverseMap();
         CreateMap<Area, AreaDto>().ReverseMap();
         CreateMap<Archivo, ArchivoDto>().ReverseMap();
-        CreateMap<AlertaTransicion, AlertaTransicionDto>().ReverseMap();
-        CreateMap<Alerta, AlertaDto>().ReverseMap();
     }
 }

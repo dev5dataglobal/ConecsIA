@@ -906,3 +906,85 @@ Solo se agregan entradas al final. Formato: `## [AAAA-MM-DD] tipo | título`.
 ## [2026-12-07] implementacion | RF-12: verificación final
 - `CorreoQrCarnetTests` + `InvitacionesTests` **49/49** con el drenado del outbox. Antes, las clases `AccesosTests`, `PersonasTests`, `GestionVehiculosDispositivosTests` y `MovimientosObjetoTests` habían pasado completas en la corrida aislada (110/114, con los 4 fallos solo en esas dos clases de correo).
 - Pendiente: recorrido manual en navegador y reconstruir los contenedores `api` y `web` de Docker (siguen con la imagen anterior).
+
+## [2026-12-07] implementacion | RF-21/RF-22 Motor centralizado de alertas y notificaciones
+- Rama `feature/alertas-notificaciones` (sin commit). Nuevo motor: publicador único (evento + outbox idempotente), catálogo de 26 eventos, configuración por organización, destinatarios por permisos + alcance + responsabilidades, alertas Nueva → Revisada → Cerrada, bandeja por usuario con agrupación, recordatorios, plantillas versionadas con vista previa, envíos con intentos, respuesta del proveedor y reintento controlado.
+- Migración `20261207204120_AlertasNotificacionesCentralizadas` (no aplicada en Docker; pendiente de autorización con respaldo). Frontend: campana real, página `/alertas`, sección Administración › Alertas y notificaciones.
+- Verificado: `NotificacionesTests` 12/12 con PostgreSQL real; `tsc -b` y `oxlint` sin avisos nuevos. Regresión completa del backend y pruebas del frontend: en curso al cierre de esta entrada.
+- Páginas: [[ADR-038 Motor centralizado de alertas y notificaciones]], [[Alertas y notificaciones]], [[Arquitectura de alertas y notificaciones - propuesta]], [[Decisiones pendientes]] (D-84..D-93, D-12 parcial), [[Registro de ADR]], [[Estado de implementación]], [[tablero-scrum]] (HU-040..043), [[EP-12 Alertas]], [[EP-13 Correo]], [[index]].
+- Pendientes: D-84..D-93; aplicar migración en Docker; recorrido manual en navegador.
+
+## [2026-12-07] revision | RF-21/RF-22: regresión completa
+- Backend completo: 197/203 en la primera corrida; 6 fallos analizados: catálogo de módulos sin `config_notificaciones` y conteo del outbox que ahora incluye eventos del motor (pruebas actualizadas), carrera preexistente en `CorreoQrCarnetTests` (el correo falso registra el mensaje antes de que se guarde el token; ahora se espera el estado `Enviado`) y corte de conexión al borrar la base de `MigracionZonasTests` bajo carga. Reejecución de las 3 clases: 45/45.
+- Frontend: `tsc -b` sin errores; Vitest 109/109 con `--maxWorkers=2` (con paralelismo total hubo timeouts de arranque por carga; las mismas pruebas pasan aisladas); `oxlint` sin avisos nuevos. Nueva prueba `CentroNotificaciones.test.tsx` (2).
+- Páginas: [[Estado de implementación]], [[Alertas y notificaciones]].
+
+## [2026-12-10] implementacion | Tablas compactas y espaciado de paneles
+- Control de accesos: condiciones en dos líneas cortas (fechas + chip de horario), sede + chip de área, estado «Pendiente», banner más corto.
+- CSS compartido: más padding en celdas y tarjeta; separación de 1rem entre bloques del panel (corrige Marca y correo).
+- Nota de Marca y correo simplificada. Pruebas 40/40 + `tsc` ok; falta revisión en navegador.
+- Páginas: [[Sistema visual]], [[Estado de implementación]].
+
+## [2026-12-10] implementacion | Configuración de notificaciones: tabla simplificada y filtro por categoría
+- Administración › Alertas y notificaciones › «Eventos y destinatarios»: las tarjetas con 6–9 etiquetas por evento pasan a una tabla (evento y descripción, quién lo recibe en una línea, alerta interna Sí/No, correo Sí/No/No aplica, prioridad); solo se marcan Inactivo, Obligatorio, «Falta el umbral» y Personalizado.
+- Filtros por categoría (Todas, Autorizaciones, Visitas, Vehículos y dispositivos, Seguridad) con conteo; en «Todas» la tabla se separa por categoría.
+- Agrupación, recordatorios y plantilla quedan solo en el formulario del evento. Sin cambios de backend ni de reglas.
+- Prueba nueva `NotificacionesSeccion.test.tsx`; administración + notificaciones 16/16, `tsc -b` limpio. Páginas: [[Alertas y notificaciones]].
+
+## [2026-12-10] implementacion | Página de presentación: diseño «experiencia espacial»
+- Landing `/presentacion` reimplementada en React con el diseño entregado: núcleo 3D three.js (carga diferida), cursor con halo, pase con demostración local, narrativa 01–03, carrusel 3D «Para quién», sección Dataglobal y contacto flotante conectado al endpoint real.
+- Ajustes de usabilidad: cursor nativo visible, menú móvil, núcleo atenuado fuera de la apertura, muescas reales, enlace al login real en vez del modal simulado, foco/Escape en el panel.
+- Se retiraron cifras y afirmaciones sin respaldo (99.9 %, +1M, < 0.4 s, Entra ID, E2E, tickets/radicado, SLA < 2 h, sectores no PRD). Motivo de solicitud viaja como prefijo del mensaje.
+- Verificado: Vitest 9/9, `tsc -b`, build, capturas 375/768/1440 px sin desbordamiento ni errores. Pendiente revisión comercial y visual del usuario.
+- Páginas: [[Página pública de presentación]], [[index]].
+
+
+## [2026-12-10] implementacion | Detalle de acceso: historiales reorganizados
+- `DetalleAcceso.tsx`: historial de estados (izquierda) y entradas/salidas + bitácora (derecha) en dos columnas, según el diseño de referencia del usuario.
+- Estados: título, fecha en mono, chip del usuario y la observación en una nota con rótulo («Motivo» al registrar, «Observación» después). Aprobado en verde, rechazo/revocación/cancelación en rojo.
+- Movimientos como tarjetas con ícono (entrada lima, salida violeta, denegado rojo), punto, fecha, chip del operador y resultado («Exitoso», «Denegado»). Bitácora como tarjeta-botón «Bitácora de seguridad» que se despliega.
+- Estilos en `personas.css` (`dt-historiales`, `dt-actor`, `dt-movimiento`, `dt-bitacora`). Solo visual. tsc limpio, vitest control-accesos 21/21, imagen `web` reconstruida.
+
+## [2026-12-10] implementacion | Detalle de acceso: encabezado del modal
+- `Dialogo` (administracion/componentes.tsx) acepta `avatar` y `meta` opcionales: con avatar, el eyebrow pasa a subtítulo bajo el título y aparece una fila de etiquetas. Los demás modales no cambian.
+- `DetalleAcceso.tsx`: iniciales con degradado de marca, «Acceso recurrente · #4», etiqueta de estado/vigencia y documento · modalidad; pie con «Última actualización» (último cambio conocido). «Acceso autorizado» con íconos (sede, fechas, horario) y chips de días; anfitrión con inicial.
+- Solo visual. tsc limpio; vitest control-accesos + administración 35/35; imagen `web` reconstruida.
+
+## [2026-12-10] implementacion | Alertas y notificaciones: módulo simplificado y plantillas de correo claras
+- Pedido del usuario: el módulo era grande y complejo y las plantillas poco claras. Pestañas 4 → 3 (Qué se notifica · Plantillas de correo · Historial); canales con interruptor directo en la tabla; «Evento activo» deja de ser un control aparte.
+- Formulario del aviso: secciones «¿Cómo se avisa?» y «¿Quién lo recibe?»; personas específicas y opciones avanzadas (permisos, recordatorios, agrupación) plegadas; tiempos en minutos/horas/días.
+- Plantillas: texto sugerido por evento, datos insertables con nombres legibles, vista previa en vivo del backend y «Guardar y activar» (revisa la versión guardada antes de activar, conforme a ADR-038) con asignación al aviso.
+- Verificado: Vitest 113/113, `tsc -b`, `oxlint`. Sin verificación en navegador. Páginas: [[Alertas y notificaciones]], [[Estado de implementación]].
+
+## [2026-12-10] implementacion | Editor de plantillas de correo: diseño reorganizado
+- A pedido del usuario («se ve desorganizado»): «Aviso» y «Nombre» pasan a una franja superior a todo el ancho; debajo, dos columnas alineadas «Texto del correo» (asunto, mensaje, datos para insertar) y «Así lo verá quien lo reciba».
+- La vista previa toma el alto real del correo (iframe sin scripts, `allow-same-origin` solo para medirlo): se elimina la doble barra de desplazamiento. Asunto y correo en una sola tarjeta.
+- Datos para insertar en filas (rótulo del grupo a la izquierda, botones a la derecha). Solo CSS/JSX; sin cambios de reglas.
+- Verificado: `tsc -b`, Vitest administración + notificaciones 18/18. Sin verificación en navegador. Página: [[Alertas y notificaciones]].
+
+## [2026-12-10] implementacion | Bandeja de alertas en tabla
+- `/alertas` (`AlertasPage.tsx`): las tarjetas pasan a tabla con columnas Alerta (ícono por categoría, evento, descripción, «Cerrada por»), Sede, Fecha, Prioridad, Estado y «Ver detalle». Franja izquierda por prioridad; las no leídas propias en negrita con punto; las cerradas atenuadas.
+- Estilos `al-tabla`/`al-fila` en `notificaciones.css` (se retiraron `al-tarjeta`, `al-lista`). Solo visual; filtros, KPI y detalle sin cambios.
+- Verificado: `tsc -b`, Vitest 113/113, `oxlint` sin avisos en el archivo. Sin verificación en navegador. Página: [[Alertas y notificaciones]].
+
+## [2026-12-10] implementacion | Alertas y notificaciones: consulta por categoría paginada y plantilla integrada en cada notificación
+- Solicitud «Ajustes funcionales»: lista por categoría con paginación de 7 en el servidor (`GET …/eventos/pagina`), contadores por categoría, reinicio de página al cambiar; interruptores Activa / Aviso en la app / Correo independientes.
+- «Configurar» abre un modal de dos secciones (configuración · plantilla del correo); la plantilla solo con correo activo, se guarda y asocia a la notificación con un solo «Guardar» (revisión antes de activar, ADR-038). Se retiró la pestaña «Plantillas de correo».
+- Sin textos fijos en el frontend: texto estándar del catálogo (nueva migración de datos con textos por evento, solo variables seguras) y etiquetas/grupos de variables desde el backend.
+- Verificado: backend 14/14, Vitest 114/114, `tsc -b`, `oxlint`. Nueva pendiente D-94 (crear/renombrar notificaciones). Páginas: [[Alertas y notificaciones]], [[Estado de implementación]], [[Decisiones pendientes]].
+- Docker: respaldo `backups/conecsia-antes-TextosEstandarNotificaciones-20261210.dump`, migración aplicada a `conecsia` (5433) con el servicio `migraciones` y verificada en `__EFMigrationsHistory` y `evento_catalogo`; imágenes `api` y `web` reconstruidas (el endpoint nuevo responde 401 sin sesión).
+
+## [2026-12-10] implementacion | Reglas adicionales del modal de notificación reorganizadas
+- Campo de duración: número y unidad en una sola fila (el contenedor era `span` y `.ad-campo > span` lo forzaba a bloque; ahora es `div`).
+- «Reglas adicionales» en tres bloques con título, ayuda y separador: Permisos requeridos (chips con «×» en línea), Recordatorios (cada · máximo en la misma fila) y Agrupar avisos repetidos.
+- Solo visual. `tsc -b` y Vitest administración 17/17; imagen `web` reconstruida. Página: [[Alertas y notificaciones]].
+
+## [2026-12-10] implementacion | Unificación visual por función con la paleta oficial
+- Botones por función en toda la plataforma interna: crear/guardar lima, editar/configurar morado (`.ad-boton-editar`), revocar/eliminar rojo (sólido en confirmaciones, suave en filas), cancelar/cerrar blanco con borde gris. Rojo semántico `#E53935`; banner `#6953DA → #4B39B5` con radio 12 px; pestañas tipo píldora; tablas con divisores `#EEEEEC`.
+- Alertas y notificaciones: pestañas con contador, banner informativo, columna agrupada «Canales», chip en «Quién la recibe», «Configurar» morado. Detalle de acceso: título de contexto, tarjeta de perfil, «Estado de decisión» en Trazabilidad.
+- No se agregaron acciones inexistentes (menú «…», «+ Añadir alerta», guardar en el detalle). Verificado: `tsc -b`, Vitest 114/114 (`--maxWorkers=2`), `oxlint`; imagen `web` reconstruida; sin revisión en navegador. Páginas: [[Sistema visual]].
+
+## [2026-12-10] implementacion | Registro: cargar imagen del QR en lugar del campo de texto
+- `QrScanner.tsx`: el campo «Escanea aquí o pega el código» se reemplaza por una zona para cargar la imagen del QR (clic o arrastrar), decodificada con `Html5Qrcode.scanFile`; errores visibles si no es imagen o no hay QR legible. Estilos `.vq-archivo` en `registro.css`; se retiraron los de `.vq-manual`.
+- Consecuencia: ya no se admite lector físico tipo teclado ni pegar el enlace (anotado como advertencia en [[Registro]]).
+- Verificado: `tsc -b`, Vitest carnet/registro 22/22 (pruebas nuevas de carga de imagen y QR ilegible), `oxlint` sin avisos nuevos; sin revisión en navegador ni reconstrucción de la imagen `web`.

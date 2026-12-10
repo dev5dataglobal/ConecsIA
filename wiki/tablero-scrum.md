@@ -86,10 +86,10 @@ _(vacío)_
 | HU-037 | Personas dentro en tiempo real | [[EP-11 Presencia e historial]] | F3 | L | En curso (2026-10-26: presencia por API con refresco; sin SignalR) |
 | HU-038 | Historial por persona | [[EP-11 Presencia e historial]] | F3 | M | Backlog |
 | HU-039 | Bandeja del autorizador | [[EP-11 Presencia e historial]] | F3 | S | Backlog |
-| HU-040 | Generar alertas operativas | [[EP-12 Alertas]] | F4 | L | Backlog; umbrales bloqueados (D-19) |
-| HU-041 | Gestionar ciclo de alerta Nueva → Revisada → Cerrada | [[EP-12 Alertas]] | F4 | S | Backlog |
-| HU-042 | Outbox y envío de correo con reintentos | [[EP-13 Correo]] | F4 | M | Backlog |
-| HU-043 | Plantillas de correo por organización | [[EP-13 Correo]] | F4 | M | Backlog |
+| HU-040 | Generar alertas operativas | [[EP-12 Alertas]] | F4 | L | **Implementada 2026-12-07** ([[ADR-038 Motor centralizado de alertas y notificaciones]]); umbrales sin valor por defecto (D-12, D-91); pendiente revisión del usuario |
+| HU-041 | Gestionar ciclo de alerta Nueva → Revisada → Cerrada | [[EP-12 Alertas]] | F4 | S | **Implementada 2026-12-07** (D-89); pendiente revisión del usuario |
+| HU-042 | Outbox y envío de correo con reintentos | [[EP-13 Correo]] | F4 | M | **Implementada 2026-12-07** (motor ADR-038 sobre el outbox de ADR-031); pendiente revisión del usuario |
+| HU-043 | Plantillas de correo por organización | [[EP-13 Correo]] | F4 | M | **Implementada 2026-12-07** (versiones y vista previa, D-92); pendiente revisión del usuario |
 | HU-044 | Dashboard operativo | [[EP-14 Dashboard y reportes]] | F4 | M | Backlog |
 | HU-045 | Reportes Excel y PDF del núcleo | [[EP-14 Dashboard y reportes]] | F4 | L | Backlog |
 | HU-046 | Consulta de auditoría para auditor | [[EP-15 Auditoría consultable]] | F4 | M | Backlog |

@@ -99,7 +99,7 @@ export function InvitacionAcceso({ acceso, opciones, onAviso, onCambio }: {
           {modo === null && (v.puedeReenviar || v.puedeIniciarCorreccion || v.puedeCorregir) && (
             <div className="pe-subacciones inv-acciones">
               {v.puedeIniciarCorreccion && <button type="button" className="ad-boton-sec" onClick={() => { revisar.reset(); setModo('revisar') }}>Revisar inconsistencias</button>}
-              {v.puedeCorregir && <button type="button" className="ad-boton" onClick={() => setModo('corregir')}>{pendientes.length ? 'Corregir y reenviar' : 'Corregir datos'}</button>}
+              {v.puedeCorregir && <button type="button" className="ad-boton-editar" onClick={() => setModo('corregir')}>{pendientes.length ? 'Corregir y reenviar' : 'Corregir datos'}</button>}
               {v.puedeReenviar && <button type="button" className="ad-boton-sec" onClick={() => { reenviar.reset(); setModo('reenviar') }}>Reenviar invitación</button>}
             </div>
           )}

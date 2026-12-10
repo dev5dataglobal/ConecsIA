@@ -1,7 +1,7 @@
 ---
 tipo: indice
 estado: vigente
-actualizado: 2026-12-02
+actualizado: 2026-12-07
 tags: [conecsia]
 ---
 
@@ -30,7 +30,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Fases y MVP]] — secuencia propuesta (MVP = fases 0–4)
 
 ## Decisiones
-- [[Decisiones pendientes]] — D-01..D-76
+- [[Decisiones pendientes]] — D-01..D-93
 - [[Registro de ADR]] — ADR-001..ADR-020: 9 aprobados, 11 en Propuesta
 - Aprobados 2026-10-17: ADR-001, 002, 003, 004, 005, 014, 017, 018, 020
 - [[ADR-006 Identidad y sesiones]] — Aprobada 2026-10-19: opción A (ASP.NET Core Identity + cookie); cierra D-03
@@ -49,6 +49,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[ADR-034 Reporte PDF del historial de accesos]] — Implementado 2026-12-02: filtros por placa parcial y días locales de la sede; PDF con marca, filtros y paginación (reemplaza CSV); D-71
 - [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]] — Implementado 2026-12-02: módulos Vehículos y Dispositivos sobre el mismo núcleo que Control de accesos; reenvío vinculado; índices únicos contra duplicados; D-73..D-76
 - [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]] — Implementado 2026-12-03: Registro con secciones Registro e Ingresos (personas dentro); Personas vuelve a /personas en Gestión
+- [[ADR-038 Motor centralizado de alertas y notificaciones]] — Implementado 2026-12-07: publicador único con outbox, catálogo de eventos, configuración por organización, destinatarios por permisos, alertas con ciclo, bandeja por usuario, plantillas versionadas, reintentos; D-84..D-93
 - [[ADR-037 Preautorizaciones e invitaciones]] — Implementado 2026-12-07: invitación como capa del registro de acceso, estados centralizados, enlace opaco rotativo, QR solo con invitación aceptada
 - [[ADR-025 Sesión renovable y recuperación de contraseña]] — Implementado 2026-10-26: cookie HttpOnly de renovación («Recordarme», 8 h) y restablecimiento por correo de un solo uso
 
@@ -94,10 +95,11 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Vehículos y Dispositivos]] — tablas con filtros y gestión de solicitudes (solicitar, aprobar, rechazar, revocar, reenviar) sincronizada con Control de accesos (2026-12-02)
 - [[Registro]] — portería: escanear QR, registrar entrada/salida y personas dentro (2026-12-02)
 - [[Control de accesos]] — registro unificado, entradas y salidas de personas, vehículos y dispositivos (2026-11-11)
+- [[Alertas y notificaciones]] — RF-21/RF-22: motor centralizado, campana, bandeja `/alertas`, configuración de eventos y plantillas, historial de envíos (2026-12-07)
 - [[Preautorizaciones e invitaciones]] — RF-12: invitación al visitante, página pública para aceptar/rechazar/reportar, corrección y reenvío, integración con entrada y QR (2026-12-07)
 - [[Recuperación de contraseña]] — «¿Olvidaste tu contraseña?»: enlace de un solo uso con hash, validación al cargar, límites y correo en segundo plano (2026-12-01)
 - [[Correo de acceso con QR y carnet digital]] — correo al aprobar con QR inline, carnet público ACTIVO/INACTIVO, validación en portería y marca por organización (2026-11-25)
-- [[Página pública de presentación]] — landing pública `/presentacion` con formulario de contacto conectado a `POST /api/publico/contactos`
+- [[Página pública de presentación]] — landing pública `/presentacion` (diseño «experiencia espacial» con núcleo 3D, 2026-12-10) con contacto flotante conectado a `POST /api/publico/contactos`
 
 ## Implementación
 - [[Estado de implementación]] — qué existe realmente en el código
@@ -110,6 +112,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[PRD v0.1]] — PRD funcional y técnico (original en `fuentes/raw/`)
 
 ## Consultas
+- [[Arquitectura de alertas y notificaciones - propuesta]] — revisión previa (correo, permisos, eventos, auditoría) y arquitectura presentada (2026-12-07)
 - [[Brechas de requisitos frente al PRD 2026-11-10]] — estado RF-01..RF-26, CA del MVP sin evidencia, scaffolds riesgosos y orden sugerido
 - [[Unificación de Visitas y Control de accesos - análisis inicial]] — estado actual, supuestos y D-49..D-55 (2026-11-03)
 - [[Revisión del backlog v1]] — inconsistencias y bloqueos detectados al crear el backlog

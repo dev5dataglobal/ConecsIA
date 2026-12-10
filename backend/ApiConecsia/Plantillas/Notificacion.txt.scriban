@@ -1,0 +1,10 @@
+{{ organizacion }}
+{{ evento }} · Prioridad {{ prioridad }}
+
+{{ for parrafo in parrafos }}{{ parrafo }}
+
+{{ end }}{{ for item in items }}- {{ item }}
+{{ end }}{{ if enlace }}
+Abrir en ConecsIA (requiere iniciar sesión): {{ enlace }}
+{{ end }}
+{{ pie }}

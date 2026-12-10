@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ConecsIA.Tests.Infraestructura;
@@ -40,7 +40,7 @@ public sealed class ModulosPermisosTests(ApiFactory api) : IClassFixture<ApiFact
     public async Task Catalogo_inicial_contiene_los_modulos_reales_sin_duplicados()
     {
         var codigos = await api.ScalarAsync<string>("SELECT string_agg(codigo, ',' ORDER BY codigo) FROM app_modulos WHERE activo");
-        Assert.Equal("alertas,auditoria,autorizaciones,configuracion,control_accesos,dashboard,dispositivos,organizaciones,perfiles,personas,registro,sedes,usuarios,vehiculos,visitas,zonas_empresariales", codigos);
+        Assert.Equal("alertas,auditoria,autorizaciones,config_notificaciones,configuracion,control_accesos,dashboard,dispositivos,organizaciones,perfiles,personas,registro,sedes,usuarios,vehiculos,visitas,zonas_empresariales", codigos);
         // «administracion» se conserva inactivo (se dividió en cuatro módulos).
         Assert.False(await api.ScalarAsync<bool>("SELECT activo FROM app_modulos WHERE codigo = 'administracion'"));
     }

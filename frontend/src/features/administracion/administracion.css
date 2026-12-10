@@ -14,7 +14,7 @@
 /* ---------- Banner de página: noche violeta con halo de marca (mismo lenguaje del dashboard) ---------- */
 .ad-hero {
   position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 1rem;
-  padding: 1.75rem 2rem; border-radius: var(--ui-radio-lg);
+  padding: 1.75rem 2rem; border-radius: 12px;
   background: var(--ui-halo-marca), var(--ui-degradado-banner); color: var(--ui-noche-texto); box-shadow: var(--ui-sombra-alta);
 }
 .ad-hero-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; }
@@ -30,58 +30,64 @@
 .ad-hero p { margin: 0; max-width: 42rem; color: var(--ui-noche-tenue); font-size: 0.875rem; line-height: 1.5; }
 .ad-hero .ad-herramientas { margin: 0; align-items: center; }
 
-/* ---------- Pestañas ---------- */
-.ad-tabs { display: flex; gap: 0.25rem; overflow-x: auto; max-width: 100%; border-bottom: 1px solid var(--ui-linea); scrollbar-width: none; }
+/* ---------- Pestañas tipo píldora (2026-12-10): activa morada con texto blanco; inactivas blancas con borde gris claro ---------- */
+.ad-tabs { display: flex; gap: 0.5rem; overflow-x: auto; max-width: 100%; padding: 0.125rem; scrollbar-width: none; }
 .ad-tabs button, .ad-tabs a {
-  position: relative; display: inline-flex; align-items: center; gap: 0.5rem; flex: none; min-height: 2.5rem; padding: 0 0.75rem;
-  border: 0; border-radius: var(--ui-radio-sm) var(--ui-radio-sm) 0 0; background: transparent; color: var(--ui-texto-2);
+  position: relative; display: inline-flex; align-items: center; gap: 0.5rem; flex: none; min-height: 2.5rem; padding: 0 1rem;
+  border: 1px solid var(--marca-gris-claro); border-radius: 999px; background: var(--marca-blanco); color: var(--ui-texto-2);
   font: inherit; font-size: 0.875rem; font-weight: 500; text-decoration: none; cursor: pointer;
-  transition: background-color var(--ui-dur-rapida) var(--ui-ease-out), color var(--ui-dur-rapida) var(--ui-ease-out);
+  transition: background-color var(--ui-dur-rapida) var(--ui-ease-out), color var(--ui-dur-rapida) var(--ui-ease-out), border-color var(--ui-dur-rapida) var(--ui-ease-out);
 }
-.ad-tabs button svg, .ad-tabs a svg { font-size: 1rem; color: var(--ui-texto-3); }
-.ad-tabs button::after, .ad-tabs a::after {
-  content: ''; position: absolute; left: 0.75rem; right: 0.75rem; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0;
-  background: var(--ui-violeta); opacity: 0; transition: opacity var(--ui-dur-rapida) var(--ui-ease-out);
-}
-.ad-tabs button[aria-selected='true'], .ad-tabs a[aria-current='page'] { color: var(--ui-violeta-tinta); }
-.ad-tabs button[aria-selected='true'] svg, .ad-tabs a[aria-current='page'] svg { color: var(--ui-violeta); }
-.ad-tabs button[aria-selected='true']::after, .ad-tabs a[aria-current='page']::after { opacity: 1; }
+.ad-tabs button svg, .ad-tabs a svg { font-size: 1rem; color: var(--marca-gris); }
+.ad-tabs button[aria-selected='true'], .ad-tabs a[aria-current='page'] { border-color: var(--marca-morado); background: var(--marca-morado); color: var(--marca-blanco); }
+.ad-tabs button[aria-selected='true'] svg, .ad-tabs a[aria-current='page'] svg { color: var(--marca-blanco); }
 .ad-tabs button:focus-visible, .ad-tabs a:focus-visible { outline: 0; box-shadow: var(--ui-foco); }
-.ad-tab-conteo { padding: 0 0.375rem; border-radius: 999px; background: var(--ui-neutro-tenue); font-family: var(--ui-fuente-mono); color: var(--ui-texto-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-.ad-tabs button[aria-selected='true'] .ad-tab-conteo, .ad-tabs a[aria-current='page'] .ad-tab-conteo { background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta); }
+.ad-tab-conteo { min-width: 1.25rem; padding: 0 0.375rem; border-radius: 999px; background: var(--marca-gris-claro); color: var(--ui-texto-2); font-family: var(--ui-fuente-mono); font-size: 0.75rem; font-variant-numeric: tabular-nums; text-align: center; }
+.ad-tabs button[aria-selected='true'] .ad-tab-conteo, .ad-tabs a[aria-current='page'] .ad-tab-conteo { background: rgb(255 255 255 / 0.22); color: var(--marca-blanco); }
 
 /* ---------- Botones: primario · secundario · acento · peligro · fantasma · icono ---------- */
-.ad-boton, .ad-boton-sec, .ad-boton-acento, .ad-boton-fantasma {
+.ad-boton, .ad-boton-sec, .ad-boton-acento, .ad-boton-fantasma, .ad-boton-editar, .ad-boton-peligro {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.5rem; padding: 0 1rem;
-  border-radius: var(--ui-radio-sm); font: inherit; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer;
+  border-radius: var(--ui-radio-boton); font: inherit; font-size: 0.875rem; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
   transition: transform var(--ui-dur-rapida) var(--ui-ease-out), background-color var(--ui-dur-rapida) var(--ui-ease-out), filter var(--ui-dur-rapida) var(--ui-ease-out),
     border-color var(--ui-dur-rapida) var(--ui-ease-out), color var(--ui-dur-rapida) var(--ui-ease-out), opacity var(--ui-dur-rapida) var(--ui-ease-out);
 }
-.ad-boton { border: 1px solid transparent; color: #fff; background: var(--ui-degradado-marca); box-shadow: var(--ui-sombra-boton); }
+/* Añadir / Crear / Guardar / confirmar: lima con texto negro. */
+.ad-boton { border: 1px solid transparent; color: var(--ui-boton-crear-texto); background: var(--ui-boton-crear); box-shadow: 0 6px 16px -10px rgb(61 82 0 / 0.55); }
 .ad-boton span { font-size: 1rem; line-height: 1; }
-.ad-boton-sec { border: 1px solid var(--ui-violeta-borde); background: var(--ui-superficie); color: var(--ui-violeta-tinta); }
+/* Cancelar / Cerrar / acciones neutras: blanco con borde gris. */
+.ad-boton-sec { border: 1px solid var(--ui-boton-neutro-borde); background: var(--marca-blanco); color: var(--marca-negro); }
+/* Editar / Configurar: morado con texto blanco. */
+.ad-boton-editar { border: 1px solid transparent; background: var(--ui-boton-editar); color: var(--ui-boton-editar-texto); box-shadow: 0 6px 16px -10px rgb(86 65 196 / 0.7); }
+/* Revocar / Eliminar en confirmaciones: rojo sólido con texto blanco. */
+.ad-boton-peligro, .ad-boton.ad-boton-peligro { border: 1px solid transparent; background: var(--ui-rojo); color: #fff; box-shadow: none; }
 .ad-boton-acento { border: 1px solid transparent; background: var(--ui-lima); color: var(--ui-noche-2); box-shadow: 0 6px 16px -10px rgb(61 82 0 / 0.6); }
 .ad-boton-fantasma { border: 1px solid transparent; background: transparent; color: var(--ui-violeta-tinta); }
-.ad-boton:active:not(:disabled), .ad-boton-sec:active:not(:disabled), .ad-boton-acento:active:not(:disabled), .ad-boton-fantasma:active:not(:disabled) { transform: scale(0.98); }
-.ad-boton:disabled, .ad-boton-sec:disabled, .ad-boton-acento:disabled, .ad-boton-fantasma:disabled { opacity: 0.55; cursor: not-allowed; }
-.ad-boton:focus-visible, .ad-boton-sec:focus-visible, .ad-boton-acento:focus-visible, .ad-boton-fantasma:focus-visible { outline: 0; box-shadow: var(--ui-foco); }
+.ad-boton:active:not(:disabled), .ad-boton-sec:active:not(:disabled), .ad-boton-acento:active:not(:disabled), .ad-boton-fantasma:active:not(:disabled), .ad-boton-editar:active:not(:disabled), .ad-boton-peligro:active:not(:disabled) { transform: scale(0.98); }
+.ad-boton:disabled, .ad-boton-sec:disabled, .ad-boton-acento:disabled, .ad-boton-fantasma:disabled, .ad-boton-editar:disabled, .ad-boton-peligro:disabled { opacity: 0.55; cursor: not-allowed; }
+.ad-boton:focus-visible, .ad-boton-sec:focus-visible, .ad-boton-acento:focus-visible, .ad-boton-fantasma:focus-visible, .ad-boton-editar:focus-visible, .ad-boton-peligro:focus-visible { outline: 0; box-shadow: var(--ui-foco); }
 /* Cargando: el botón conserva su ancho y muestra un indicador giratorio. */
-.ad-boton[aria-busy='true'], .ad-boton-sec[aria-busy='true'], .ad-boton-acento[aria-busy='true'] { color: transparent; pointer-events: none; }
-.ad-boton[aria-busy='true']::after, .ad-boton-sec[aria-busy='true']::after, .ad-boton-acento[aria-busy='true']::after {
+.ad-boton[aria-busy='true'], .ad-boton-sec[aria-busy='true'], .ad-boton-acento[aria-busy='true'], .ad-boton-editar[aria-busy='true'] { color: transparent; pointer-events: none; }
+.ad-boton[aria-busy='true']::after, .ad-boton-sec[aria-busy='true']::after, .ad-boton-acento[aria-busy='true']::after, .ad-boton-editar[aria-busy='true']::after {
   content: ''; position: absolute; width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ad-giro 700ms linear infinite;
 }
-.ad-boton[aria-busy='true']::after { color: #fff; }
+.ad-boton[aria-busy='true']::after { color: var(--marca-negro); }
+.ad-boton-editar[aria-busy='true']::after { color: #fff; }
 .ad-boton-acento[aria-busy='true']::after { color: var(--ui-noche-2); }
-.ad-boton-sec[aria-busy='true']::after { color: var(--ui-violeta); }
-/* Sobre el banner: la acción principal pasa a lima con texto noche y la secundaria a blanco. */
-.ad-hero .ad-boton { background: var(--ui-lima); color: var(--ui-noche-2); box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.5); }
+.ad-boton-sec[aria-busy='true']::after { color: var(--marca-gris); }
+/* Sobre el banner: «+ Añadir…» en lima; «Configuración…» morado translúcido; neutro en blanco. */
+.ad-hero .ad-boton { background: var(--ui-lima); color: var(--marca-negro); box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.5); }
+.ad-hero .ad-boton-editar { border-color: rgb(255 255 255 / 0.32); background: rgb(255 255 255 / 0.14); color: #fff; box-shadow: none; }
 .ad-hero .ad-boton[aria-busy='true']::after { color: var(--ui-noche-2); }
-.ad-hero .ad-boton-sec { border-color: transparent; background: var(--ui-superficie); color: var(--ui-violeta-tinta); box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.5); }
+.ad-hero .ad-boton-sec { border-color: transparent; background: var(--marca-blanco); color: var(--marca-negro); box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.5); }
 .ad-hero .ad-boton:focus-visible, .ad-hero .ad-boton-sec:focus-visible { box-shadow: 0 0 0 3px rgb(213 243 121 / 0.45); }
 
 /* ---------- Tarjeta y herramientas ---------- */
-.ad-tarjeta { min-width: 0; padding: 1.25rem 1.5rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio); background: var(--ui-superficie); box-shadow: var(--ui-sombra); }
+.ad-tarjeta { min-width: 0; padding: 1.5rem; border: 1px solid var(--ui-linea); border-radius: var(--ui-radio); background: var(--ui-superficie); box-shadow: var(--ui-sombra); }
 .ad-herramientas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+/* Ritmo vertical del panel (2026-12-10): todo bloque hijo queda separado 1rem del anterior (avisos, notas, filtros, rejillas). */
+.ad > .ad-tarjeta > * + * { margin-top: 1rem; }
+.ad > .ad-tarjeta > .ad-herramientas:last-child { margin-bottom: 0; }
 /* Acciones al final de la barra de filtros (refrescar, exportar…). */
 .ad-herramientas-fin { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .ad-herramientas-fin .ad-accion { width: 2.5rem; height: 2.5rem; margin: 0; border-radius: var(--ui-radio-sm); font-size: 1rem; }
@@ -138,14 +144,14 @@ button.ad-kpi:active { transform: scale(0.98); }
 /* ---------- Tabla ---------- */
 .ad-tabla-wrap { position: relative; overflow-x: auto; margin: 0 -1.5rem; padding: 0 1.5rem; }
 .ad-tabla { width: 100%; min-width: 40rem; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; }
-.ad-tabla th { position: sticky; top: 0; z-index: 1; height: 2.5rem; padding: 0 0.75rem; border-bottom: 1px solid var(--ui-linea); background: var(--ui-superficie-3); color: var(--ui-texto-2); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-align: left; }
-.ad-tabla td { height: 2.25rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--ui-linea-suave); color: var(--ui-texto-2); vertical-align: middle; transition: background-color var(--ui-dur-rapida) var(--ui-ease-out); }
+.ad-tabla th { position: sticky; top: 0; z-index: 1; height: 2.75rem; padding: 0 1rem; border-bottom: 1px solid var(--marca-gris-claro); background: var(--marca-blanco); color: var(--ui-texto-2); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; text-align: left; }
+.ad-tabla td { height: 3.5rem; padding: 0.875rem 1rem; border-bottom: 1px solid var(--marca-gris-claro); color: var(--ui-texto-2); vertical-align: middle; transition: background-color var(--ui-dur-rapida) var(--ui-ease-out); }
 .ad-tabla th:first-child { border-radius: var(--ui-radio-sm) 0 0 0; }
 .ad-tabla th:last-child { border-radius: 0 var(--ui-radio-sm) 0 0; }
 .ad-tabla tr:last-child td { border-bottom: 0; }
 .ad-tabla tbody tr:focus-within td { background: var(--ui-violeta-tenue); }
 .ad-tabla td:first-child { color: var(--ui-texto); }
-.ad-tabla td strong { font-weight: 500; }
+.ad-tabla td strong { color: var(--marca-negro); font-weight: 600; }
 .ad-persona { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .ad-tabla td:first-child > .ad-persona { min-width: 12.5rem; }
 .ad-persona strong, .ad-persona small { display: block; }
@@ -251,11 +257,14 @@ button.ad-kpi:active { transform: scale(0.98); }
 @keyframes ad-entrar { from { opacity: 0; transform: translateY(8px); } }
 
 @media (hover: hover) and (pointer: fine) {
-  .ad-tabs button[aria-selected='false']:hover, .ad-tabs a:not([aria-current='page']):hover { background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta); }
-  .ad-tabla tbody tr:hover td { background: var(--ui-violeta-tenue); }
+  .ad-tabs button[aria-selected='false']:hover, .ad-tabs a:not([aria-current='page']):hover { border-color: var(--marca-lila); color: var(--marca-morado-hover); }
+  .ad-tabla tbody tr:hover td { background: var(--ui-superficie-2); }
   .ad-perfil:hover, .ad-zona:hover { border-color: var(--ui-violeta-borde); }
-  .ad-boton:hover:not(:disabled) { filter: brightness(1.08) saturate(1.1); }
-  .ad-boton-sec:hover:not(:disabled) { border-color: var(--ui-violeta-claro); background: var(--ui-violeta-tenue); }
+  .ad-boton:hover:not(:disabled) { background: var(--ui-boton-crear-hover); }
+  .ad-boton-sec:hover:not(:disabled) { background: var(--ui-boton-neutro-hover); }
+  .ad-boton-editar:hover:not(:disabled) { background: var(--ui-boton-editar-hover); }
+  .ad-boton-peligro:hover:not(:disabled) { background: var(--ui-rojo-hover); }
+  .ad-hero .ad-boton-editar:hover:not(:disabled) { background: rgb(255 255 255 / 0.22); }
   .ad-boton-acento:hover:not(:disabled), .ad-hero .ad-boton:hover:not(:disabled) { filter: brightness(1.05) saturate(1.15); }
   .ad-boton-fantasma:hover:not(:disabled) { background: var(--ui-violeta-tenue); }
   .ad-cerrar:hover { background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta); }
@@ -308,7 +317,6 @@ button.ad-kpi:active { transform: scale(0.98); }
 .ad-accion[data-peligro] { color: var(--ui-rojo-texto); }
 .ad-accion:active { transform: scale(0.98); }
 .ad-accion:focus-visible { outline: 0; box-shadow: var(--ui-foco); }
-.ad-boton.ad-boton-peligro { background: var(--ui-rojo); }
 .ad-logo { object-fit: contain; background: var(--ui-superficie); border: 1px solid var(--ui-linea); padding: 0.125rem; }
 .ad-perfil[data-inactivo], .ad-zona[data-inactivo] { opacity: 0.72; }
 .ad-perfil-acciones { display: inline-flex; align-items: center; gap: 0.25rem; }
@@ -471,11 +479,11 @@ button.ad-kpi:active { transform: scale(0.98); }
 @media (min-width: 1500px) { .ad-perfiles { grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); } }
 
 /* Acciones por intención: superficie neutra; solo el icono lleva el color semántico. */
-.ad-accion[data-tono='editar'] { color: var(--ui-violeta); }
-.ad-accion[data-tono='peligro'] { color: var(--ui-rojo-texto); }
+.ad-accion[data-tono='editar'] { border-color: transparent; background: var(--ui-boton-editar); color: var(--ui-boton-editar-texto); }
+.ad-accion[data-tono='peligro'] { border-color: rgb(229 57 53 / 0.4); background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); }
 .ad-accion[data-tono='exito'] { color: var(--ui-exito-texto); }
 @media (hover: hover) and (pointer: fine) {
-  .ad-accion[data-tono='editar']:hover { border-color: var(--ui-violeta-borde); background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta); }
+  .ad-accion[data-tono='editar']:hover { border-color: transparent; background: var(--ui-boton-editar-hover); color: var(--ui-boton-editar-texto); }
   .ad-accion[data-tono='peligro']:hover { border-color: rgb(156 34 54 / 0.25); background: var(--ui-rojo-tenue); }
   .ad-accion[data-tono='exito']:hover { border-color: rgb(29 94 63 / 0.25); background: var(--ui-exito-tenue); }
   .ad-enlace:hover { border-color: var(--ui-violeta-claro); background: var(--ui-violeta-tenue); }
@@ -532,3 +540,29 @@ button.ad-kpi:active { transform: scale(0.98); }
 .ad-modal .ad-matriz-resumen, .ad-modal .au-vigencia, .ad-modal .ca-categoria, .ad-modal .pe-permiso,
 .ad-modal .dt-decision { font-size: 0.8125rem; }
 .ad-modal footer .ad-boton, .ad-modal footer .ad-boton-sec, .ad-modal footer .ad-boton-fantasma { font-size: 0.9375rem; }
+
+/* Encabezado de modal con avatar (detalle de una persona o registro): título, subtítulo y fila de etiquetas. */
+.ad-modal header[data-avatar] { align-items: flex-start; gap: 1rem; }
+.ad-modal header[data-avatar] h2 { margin: 0; font-size: 1.375rem; }
+.ad-modal-sub { display: block; margin-top: 0.125rem; color: var(--ui-texto-3); font-size: 0.875rem; }
+.ad-modal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.75rem; }
+
+/* ---------- Unificación visual 2026-12-10 ---------- */
+/* Banner informativo sutil: borde gris claro e ícono de información. */
+.ad-info { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.75rem 1rem; border: 1px solid var(--marca-gris-claro); border-radius: 10px; background: var(--marca-blanco); color: var(--ui-texto-2); font-size: 0.8125rem; line-height: 1.5; }
+.ad-info > svg { flex: none; margin-top: 0.125rem; color: var(--marca-morado); font-size: 1rem; }
+.ad-info p { margin: 0; }
+/* Chip neutro con ícono (p. ej. «Quién la recibe»). */
+.ad-chip { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 100%; padding: 0.25rem 0.625rem; border-radius: 999px; background: var(--marca-gris-claro); color: var(--marca-negro); font-size: 0.75rem; font-weight: 500; }
+.ad-chip > svg { flex: none; color: var(--marca-gris); font-size: 0.875rem; }
+/* Fila de acción roja suave (Revocar/Rechazar/Retirar en filas y barras). */
+.au-peligro.au-peligro { border-color: var(--ui-rojo); background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  .au-peligro.au-peligro:hover:not(:disabled) { background: #ffcdd2; color: var(--ui-rojo-hover); }
+}
+/* Encabezado y pie del modal separados por línea gris claro; botones del pie con el tamaño del resto. */
+.ad-modal header, .ad-modal footer { border-color: var(--marca-gris-claro); }
+.ad-modal footer .ad-boton-editar, .ad-modal footer .ad-boton-peligro { font-size: 0.9375rem; }
+@media (max-width: 640px) {
+  .ad-modal footer .ad-boton-editar, .ad-modal footer .ad-boton-peligro { flex: 1; }
+}

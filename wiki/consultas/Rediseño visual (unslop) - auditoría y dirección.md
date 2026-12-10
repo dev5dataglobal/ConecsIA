@@ -84,3 +84,7 @@ Revisión visual de `/` y `/ingresar` en Docker (8080) y del CSS de `frontend/sr
 
 > [!todo] Pendiente
 > Revisión visual con sesión de dashboard, administración y módulos. La landing aún conserva los textos del 2026-12-03 («Cada visita, registrada»); el usuario puede pedir volver a los anteriores.
+
+## Ajuste 2026-12-10: historiales del detalle de acceso
+
+El usuario pidió organizar los historiales del detalle de acceso según una captura de referencia. **Implementado:** dos columnas (estados con línea de tiempo, chip de usuario y notas con rótulo; movimientos en tarjetas con resultado; bitácora como tarjeta desplegable). Ver `log.md` 2026-12-10.
