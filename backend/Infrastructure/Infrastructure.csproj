@@ -1,6 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="MailKit" Version="4.14.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.6" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.6">
@@ -9,6 +10,10 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="9.0.6" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.6" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
+    <!-- Fijado en 6.2.4: es la última versión MIT. Desde 6.5.0 PDFsharp/MigraDoc se distribuye con AGPL-3.0 (no apta para el SaaS). -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,4 +27,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Fuentes del PDF de reportes (Inter, SIL OFL 1.1): embebidas para no depender de fuentes del sistema en Linux. -->
+    <EmbeddedResource Include="Reportes\Fuentes\*.ttf" />
+    <None Include="Reportes\Fuentes\OFL-Inter.txt" />
+  </ItemGroup>
 </Project>

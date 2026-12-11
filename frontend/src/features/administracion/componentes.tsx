@@ -155,9 +155,13 @@ function useEscape(onClose: () => void) {
 }
 
 /** Formulario modal con tile de icono en la cabecera. `ancho`: 'normal' | 'amplio' (formularios de varias columnas) | 'matriz'. */
-export function Dialogo({ titulo, eyebrow, icono, avatar, meta, ancho = 'normal', onClose, onSubmit, children, pie }: {
+export function Dialogo({ titulo, eyebrow, icono, avatar, meta, ancho = 'normal', onClose, onSubmit, children, pie, className, tono }: {
   titulo: string
-  eyebrow: string
+  eyebrow: ReactNode
+  /** Clase adicional del modal (estilos propios de un módulo). */
+  className?: string
+  /** Tono del ícono de la cabecera (p. ej. la prioridad de una alerta). */
+  tono?: string
   icono: NombreIcono
   /** Reemplaza el ícono (p. ej. iniciales de la persona); el eyebrow pasa a ir debajo del título como subtítulo. */
   avatar?: ReactNode
@@ -173,7 +177,7 @@ export function Dialogo({ titulo, eyebrow, icono, avatar, meta, ancho = 'normal'
   useEscape(onClose)
   return (
     <div className="ad-velo" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <form className="ad-modal" data-ancho={ancho} onSubmit={onSubmit} role="dialog" aria-modal="true" aria-labelledby={id} noValidate>
+      <form className={className ? `ad-modal ${className}` : 'ad-modal'} data-ancho={ancho} data-tono={tono} onSubmit={onSubmit} role="dialog" aria-modal="true" aria-labelledby={id} noValidate>
         <header data-avatar={avatar ? '' : undefined}>
           {avatar ?? <span className="ad-modal-icono" aria-hidden="true"><Icono nombre={icono} /></span>}
           <div>

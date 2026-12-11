@@ -67,6 +67,7 @@
 .db-metrica-nota { color: var(--ui-texto-3); font-size: 0.75rem; line-height: 1rem; }
 .db-metrica[data-estado='alerta'] .db-metrica-tile { background: var(--ui-rojo-tenue); color: var(--ui-rojo); }
 .db-metrica[data-estado='alerta'] .db-metrica-valor { color: var(--ui-rojo-texto); }
+.db-metrica[data-estado='atencion'] .db-metrica-tile { background: var(--ui-lima); color: var(--ui-lima-tinta); }
 .db-metrica[data-estado='dentro'] {
   overflow: hidden; border-color: transparent;
   background: var(--ui-halo-marca), var(--ui-noche); box-shadow: var(--ui-sombra-alta);
@@ -126,6 +127,24 @@
 .db-persona strong { color: var(--ui-texto); font-weight: 500; }
 .db-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; background: var(--ui-degradado-marca); color: #fff; font-size: 0.75rem; font-weight: 600; box-shadow: 0 0 0 2px var(--ui-superficie), 0 0 0 3px var(--ui-violeta-borde); }
 .db-estado { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--ui-exito-tenue); color: var(--ui-exito-texto); font-size: 0.75rem; font-weight: 500; }
+
+/* Franjas horarias: 24 barras finas, la hora pico en morado hondo. */
+.db-franjas { display: flex; align-items: stretch; gap: 0.25rem; height: 12rem; margin-top: 1.25rem; padding-bottom: 1.5rem; }
+.db-franja { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.db-franja-pista { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.db-franja-pista i { display: block; width: 100%; height: var(--alto); min-height: 2px; border-radius: var(--ui-radio-xs) var(--ui-radio-xs) 0 0; background: var(--ui-violeta-claro); opacity: 0.85; }
+.db-franja[data-pico] .db-franja-pista i { opacity: 1; background: linear-gradient(180deg, var(--ui-violeta) 0%, var(--marca-morado-hondo) 100%); box-shadow: inset 0 3px 0 var(--ui-lima); }
+.db-franja small { position: absolute; bottom: -1.5rem; font-family: var(--ui-fuente-mono); color: var(--ui-texto-3); font-size: 0.75rem; line-height: 1rem; }
+
+/* Listas cortas (por vencer, sin salida). */
+.db-lista { display: grid; margin: 1rem 0 0; padding: 0; list-style: none; }
+.db-lista li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ui-linea-suave); }
+.db-lista li:last-child { border-bottom: 0; }
+.db-lista div { min-width: 0; }
+.db-lista strong, .db-lista div span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-lista strong { color: var(--ui-texto); font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+.db-lista div span { color: var(--ui-texto-3); font-size: 0.8125rem; line-height: 1.25rem; }
+.db-lista time { flex: none; line-height: 1.25rem; }
 
 /* Actividad: lista con sello de hora. */
 .db-actividad { display: grid; margin: 1rem 0 0; padding: 0; list-style: none; }

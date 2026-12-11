@@ -1,7 +1,7 @@
-| En revisión || En revisión || En curso || En curso |---
+---
 tipo: tablero
 estado: vigente
-actualizado: 2026-11-11
+actualizado: 2026-12-11
 tags: [conecsia, backlog, scrum]
 ---
 
@@ -9,8 +9,8 @@ tags: [conecsia, backlog, scrum]
 
 Plan y DoD: [[PLAN-DE-TRABAJO]]. El agente actualiza este tablero cada vez que cambia el estado de una historia.
 
-> [!warning] Desactualizado (detectado 2026-11-10)
-> No refleja ADR-028 ni ADR-029 (HU-023..027 y HU-015 cambiaron de alcance o de estado). Contraste completo y orden sugerido: [[Brechas de requisitos frente al PRD 2026-11-10]]. Pendiente de reconciliar con el PO.
+> [!warning] Parcialmente desactualizado (revisado 2026-12-11)
+> Las historias HU-023..027 (autorizaciones), HU-030/031 (QR), HU-015 y HU-016 siguen como *Backlog* aunque ADR-029, ADR-031 y ADR-033 cubren parte de su alcance; falta reconciliarlas con el PO. Estado real por requisito, avance por fase y orden sugerido: [[Brechas de requisitos frente al PRD 2026-12-11]] (reemplaza a [[Brechas de requisitos frente al PRD 2026-11-10]]). **Ninguna historia está Terminada:** no hay CI en GitHub ni revisión del PO.
 
 **Estados:** Backlog → Lista (cumple DoR) → En curso → En revisión → Terminada (cumple DoD) · Bloqueada (decisión D-xx o ADR pendiente).
 
@@ -90,8 +90,8 @@ _(vacío)_
 | HU-041 | Gestionar ciclo de alerta Nueva → Revisada → Cerrada | [[EP-12 Alertas]] | F4 | S | **Implementada 2026-12-07** (D-89); pendiente revisión del usuario |
 | HU-042 | Outbox y envío de correo con reintentos | [[EP-13 Correo]] | F4 | M | **Implementada 2026-12-07** (motor ADR-038 sobre el outbox de ADR-031); pendiente revisión del usuario |
 | HU-043 | Plantillas de correo por organización | [[EP-13 Correo]] | F4 | M | **Implementada 2026-12-07** (versiones y vista previa, D-92); pendiente revisión del usuario |
-| HU-044 | Dashboard operativo | [[EP-14 Dashboard y reportes]] | F4 | M | Backlog |
-| HU-045 | Reportes Excel y PDF del núcleo | [[EP-14 Dashboard y reportes]] | F4 | L | Backlog |
+| HU-044 | Dashboard operativo | [[EP-14 Dashboard y reportes]] | F4 | M | **Implementado 2026-12-11** ([[Dashboard]]): activas corregidas, pendientes, rechazadas, por vencer, sin salida y franja horaria; umbrales provisionales D-99; pendiente revisión del responsable |
+| HU-045 | Reportes Excel y PDF del núcleo | [[EP-14 Dashboard y reportes]] | F4 | L | **Implementado 2026-12-11** ([[Reportes]], [[ADR-039 Reportes de Gestión generados en el servidor]]); pendiente revisión del responsable y D-95..D-98 |
 | HU-046 | Consulta de auditoría para auditor | [[EP-15 Auditoría consultable]] | F4 | M | Backlog |
 | HU-047 | Registrar vehículos y asociarlos a personas y autorizaciones | [[EP-16 Vehículos]] | F5 | M | En revisión (2026-10-26: persona–vehículo y autorización de ingreso del vehículo con ciclo propio; modelo por validar, D-31; 2026-12-02: módulo [[Vehículos y Dispositivos]] con gestión de solicitudes, ADR-035, D-73..D-76) |
 | HU-048 | Movimientos vehiculares | [[EP-16 Vehículos]] | F5 | M | En revisión (2026-11-11, [[ADR-030 Movimientos de vehículos y dispositivos]]; reglas Propuesta D-57; custodia y parqueaderos D-10/D-54) |

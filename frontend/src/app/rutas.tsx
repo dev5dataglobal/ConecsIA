@@ -9,6 +9,7 @@ import { RegistroPage } from '../features/registro/RegistroPage'
 import { IngresosPage } from '../features/registro/IngresosPage'
 import { ObjetosAccesoPage } from '../features/objetos-acceso/ObjetosAccesoPage'
 import { AlertasPage } from '../features/alertas/AlertasPage'
+import { ReporteVista, ReportesPage } from '../features/reportes/ReportesPage'
 import { CarnetPublicoPage } from '../features/carnet/CarnetPublicoPage'
 import { InvitacionPublicaPage } from '../features/invitacion/InvitacionPublicaPage'
 import { IngresarPage } from '../features/sesion/IngresarPage'
@@ -61,6 +62,9 @@ export const rutas: RouteObject[] = [
       // Bandeja de alertas (RF-21): sin RutaModulo porque los destinatarios sin el módulo ven las alertas que recibieron;
       // el servidor filtra por Alertas·Consultar + alcance o por destinatario.
       { path: 'alertas', element: <AlertasPage /> },
+      // Gestión → Reportes (RF-24): el catálogo y cada reporte exigen el módulo; el servidor valida además la fuente de cada reporte.
+      { path: 'reportes', element: <RutaModulo codigo="reportes"><ReportesPage /></RutaModulo> },
+      { path: 'reportes/:codigo', element: <RutaModulo codigo="reportes"><ReporteVista /></RutaModulo> },
       { path: 'administracion', element: <AdministracionInicio /> },
       ...SECCIONES.map((s) => ({
         path: `administracion/${s.id}`,

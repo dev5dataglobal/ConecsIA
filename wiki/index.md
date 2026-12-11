@@ -49,6 +49,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[ADR-034 Reporte PDF del historial de accesos]] — Implementado 2026-12-02: filtros por placa parcial y días locales de la sede; PDF con marca, filtros y paginación (reemplaza CSV); D-71
 - [[ADR-035 Gestión de solicitudes de vehículos y dispositivos desde sus módulos]] — Implementado 2026-12-02: módulos Vehículos y Dispositivos sobre el mismo núcleo que Control de accesos; reenvío vinculado; índices únicos contra duplicados; D-73..D-76
 - [[ADR-036 Registro con sección Ingresos y Personas como ítem propio]] — Implementado 2026-12-03: Registro con secciones Registro e Ingresos (personas dentro); Personas vuelve a /personas en Gestión
+- [[ADR-039 Reportes de Gestión generados en el servidor]] — Implementado 2026-12-11: 10 reportes RF-24, consulta única para tabla/Excel/PDF, permiso por módulo fuente y sedes, límites 50 000/5 000, ClosedXML + MigraDoc 6.2.4 (MIT), encabezado con marca y logo; D-95..D-98
 - [[ADR-038 Motor centralizado de alertas y notificaciones]] — Implementado 2026-12-07: publicador único con outbox, catálogo de eventos, configuración por organización, destinatarios por permisos, alertas con ciclo, bandeja por usuario, plantillas versionadas, reintentos; D-84..D-93
 - [[ADR-037 Preautorizaciones e invitaciones]] — Implementado 2026-12-07: invitación como capa del registro de acceso, estados centralizados, enlace opaco rotativo, QR solo con invitación aceptada
 - [[ADR-025 Sesión renovable y recuperación de contraseña]] — Implementado 2026-10-26: cookie HttpOnly de renovación («Recordarme», 8 h) y restablecimiento por correo de un solo uso
@@ -69,6 +70,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[EP-11 Presencia e historial]] — F3 · HU-037..039
 - [[EP-12 Alertas]] — F4 · HU-040..041
 - [[EP-13 Correo]] — F4 · HU-042..043
+- [[Dashboard]] — módulo: indicadores, reglas y alcance (RF-23, HU-044)
 - [[EP-14 Dashboard y reportes]] — F4 · HU-044..045
 - [[EP-15 Auditoría consultable]] — F4 · HU-046
 - [[EP-16 Vehículos]] — F5 · HU-047..048
@@ -99,6 +101,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 - [[Preautorizaciones e invitaciones]] — RF-12: invitación al visitante, página pública para aceptar/rechazar/reportar, corrección y reenvío, integración con entrada y QR (2026-12-07)
 - [[Recuperación de contraseña]] — «¿Olvidaste tu contraseña?»: enlace de un solo uso con hash, validación al cargar, límites y correo en segundo plano (2026-12-01)
 - [[Correo de acceso con QR y carnet digital]] — correo al aprobar con QR inline, carnet público ACTIVO/INACTIVO, validación en portería y marca por organización (2026-11-25)
+- [[Reportes]] — Gestión → Reportes (RF-24, 2026-12-11): diez reportes con filtros en servidor, indicadores, gráficos y exportación Excel/PDF con encabezado corporativo
 - [[Página pública de presentación]] — landing pública `/presentacion` (diseño «experiencia espacial» con núcleo 3D, 2026-12-10) con contacto flotante conectado a `POST /api/publico/contactos`
 
 ## Implementación
@@ -113,6 +116,7 @@ Inicio: [[overview]] · Bitácora: [[log]]
 
 ## Consultas
 - [[Arquitectura de alertas y notificaciones - propuesta]] — revisión previa (correo, permisos, eventos, auditoría) y arquitectura presentada (2026-12-07)
+- [[Brechas de requisitos frente al PRD 2026-12-11]] — revisión vigente: RF-01..RF-26 con lo construido hasta ADR-039, avance por fase y faltantes priorizados
 - [[Brechas de requisitos frente al PRD 2026-11-10]] — estado RF-01..RF-26, CA del MVP sin evidencia, scaffolds riesgosos y orden sugerido
 - [[Unificación de Visitas y Control de accesos - análisis inicial]] — estado actual, supuestos y D-49..D-55 (2026-11-03)
 - [[Revisión del backlog v1]] — inconsistencias y bloqueos detectados al crear el backlog

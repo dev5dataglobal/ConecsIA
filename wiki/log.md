@@ -1013,3 +1013,78 @@ Solo se agregan entradas al final. Formato: `## [AAAA-MM-DD] tipo | título`.
 - Pendiente: redes sociales (Facebook, Instagram, LinkedIn) y «Política de privacidad y protección de datos personales» no se incluyeron por falta de URLs.
 - Login (`IngresarPage.tsx`): usa el mismo `CursorOrbe` de la presentación (halo morado → lima sobre lo interactivo; solo puntero fino y sin movimiento reducido).
 - tsc limpio; vitest presentación + sesión 21/21; revisado en Docker 8080.
+
+## [2026-12-11] implementacion | Gestión → Reportes (RF-24): diez reportes con exportación Excel/PDF en servidor
+- Nuevo módulo `reportes` (Gestión) con catálogo y vista genérica; 10 reportes sobre datos reales (visitas, entradas/salidas, autorizaciones, vencidas, personas dentro, permanencia, visitas por ubicación y por unidad con gráfico, movimientos vehiculares, auditoría); permiso Reportes·Consultar + módulo fuente; sedes del alcance; exportación auditada (`ExportarReporte`). Ver [[ADR-039 Reportes de Gestión generados en el servidor]] y [[Reportes]].
+- Contradicción registrada: ADR-034 genera el PDF del historial en el navegador; ADR-039 genera en el servidor (requisito explícito). Conviven (D-98). ADR-016 queda concretado en su parte síncrona.
+- Licencias: PDFsharp/MigraDoc 6.5.0 pasó a AGPL-3.0 → fijado 6.2.4 (MIT); ImageSharp 2.1.11 descartado por CVE; SkiaSharp (MIT) para WebP; Inter (OFL) embebida.
+- Páginas: ADR-039, Reportes (nuevas); Registro de ADR, ADR-016, Decisiones pendientes (D-95..D-98), tablero-scrum y EP-14 (HU-045 implementada), Estado de implementación, index.
+- El PRD.md no se editó: es fuente cruda inmutable según CLAUDE.md §7.1; la concreción vive en la wiki.
+
+## [2026-12-11] implementacion | Reportes: estado de la migración y de la suite completa
+- La migración `ModuloReportes` **no** quedó aplicada en `conecsia` de Docker: el primer build de `migraciones` falló/tardó y en el segundo el daemon de Docker dejó de responder; se hizo el respaldo `backups/conecsia-antes-modulo-reportes-20261211.dump`. Pendiente: `docker compose build migraciones && docker compose run --rm migraciones`.
+- `ModulosPermisosTests.Catalogo_inicial…` actualizado con el módulo `reportes` (cambio intencional del catálogo).
+- Suite backend completa con contención (build Docker en paralelo): 202/217; las fallas fueron tiempos de espera de ~10 min; se repiten aisladas. Página tocada: [[Estado de implementación]].
+
+## [2026-12-11] revision | Reportes: re-ejecución de pruebas sin contención
+- Re-ejecutadas aisladas las clases con fallas por tiempo: ModulosPermisos, Invitaciones, PuntosAcceso, Reportes, MovimientosObjeto, AreaResponsables, GestionVehiculosDispositivos (todas verdes) y AccesosTests 23/23. Frontend: NotificacionesSeccion, PuntosAccesoSeccion, CentroNotificaciones y Reportes 15/15; `tsc -b` limpio; oxlint sin avisos en `features/reportes`.
+- Sigue pendiente aplicar `ModuloReportes` en la base de Docker (daemon sin respuesta). Sin otras páginas modificadas.
+
+## [2026-12-11] implementacion | Presentación: textos del encabezado y «Para quién» (cambio del usuario)
+- El usuario confirmó que los cambios en `PresentacionPage.tsx` son suyos y pidió incluirlos en la entrega: encabezado sin «Desarrollado por Dataglobal», subtítulo y sección «Para quién» con textos nuevos.
+- Verificado: vitest presentación 9/9, `tsc -b` limpio. Página tocada: [[Página pública de presentación]]. Pendiente menor: estilos `.lp-marca-texto small` sin uso.
+
+## [2026-12-11] consulta | Docker no inicia: «daemon.json is invalid … bus error»
+- Diagnóstico: `daemon.json` es JSON válido; la causa es el disco C: lleno (≈94 MB libres; disco virtual WSL de Docker ≈24 GB en C:). Explica también el build colgado de `migraciones`.
+- Recomendación al usuario: liberar espacio en C: (o mover el disco de Docker a D:) antes de reiniciar Docker; no restablecer la configuración. Sin cambios en otras páginas; `ModuloReportes` sigue pendiente en Docker.
+
+## [2026-12-11] consulta | Presentación sin los cambios en Docker
+- Causa: la imagen `conecsia-web` se construyó antes de los cambios del usuario en `PresentacionPage.tsx` (seguía «Desarrollado por Dataglobal» en el encabezado).
+- Se vació la caché de compilación de Docker (21,7 GB; C: tenía 0,93 GB libres) y se reconstruyó solo `web` (`docker compose build web` + `up -d --no-deps web`). Verificado en el bundle: título «Una solución que se adapta a cada organización» y «operar en todas tus sedes»; el encabezado ya no tiene «Desarrollado por» (el del pie se conserva).
+- Pendiente: la imagen `api` (23 h) aún no incluye el módulo Reportes y la migración `ModuloReportes` no está aplicada en Docker. Sin cambios en otras páginas de la wiki.
+
+## [2026-12-11] implementacion | Instalación del módulo Reportes en Docker (en curso)
+- El usuario no encontraba el módulo: está en Gestión → Reportes (`/reportes`), pero Docker tenía la API anterior y sin la migración `ModuloReportes`.
+- Respaldo previo: `backups/conecsia-antes-modulo-reportes-20261211b.dump`.
+- En curso: `docker compose build migraciones api`, `run --rm migraciones`, `up -d --no-deps api`. Imagen `api` ya construida; falta `migraciones` y la verificación de `__EFMigrationsHistory` y `app_modulos`.
+
+## [2026-12-11] implementacion | Módulo Reportes instalado en Docker
+- Imágenes `migraciones` y `api` reconstruidas; migración `20261211133847_ModuloReportes` aplicada en conecsia (5433), respaldo previo `backups/conecsia-antes-modulo-reportes-20261211b.dump`.
+- Verificado: fila `app_modulos` reportes (`/reportes`), última migración en `__EFMigrationsHistory`, permiso Consultar concedido al rol 1 de la organización 1; `GET /api/reportes` responde 401 sin sesión (la ruta existe).
+- Otros perfiles necesitan el permiso en Administración › Perfiles (D-97).
+
+## [2026-12-11] implementacion | Rediseño de la UI de Reportes (catálogo y filtros)
+- Según la maqueta del usuario: catálogo con búsqueda y pestañas en píldora, tarjetas con icono de color por reporte y chips «En tiempo real»/«Gráfico»; filtros con rango y atajos en una fila, selectores con icono, aviso de cambios en chip; indicadores con color semántico; tabla con iniciales + documento y movimiento con icono.
+- No se añadió el botón «Exportar» de la tarjeta de resultados (tachado en la maqueta): Excel y PDF siguen en la cabecera. Tampoco la variación «+0 % hoy»: el servidor no entrega comparación con un periodo anterior.
+- Verificado: `tsc -b`, oxlint sin avisos nuevos, Vitest Reportes 6/6 (se agregó la búsqueda). Imagen `web` de Docker reconstruida.
+- Páginas: [[Reportes]].
+
+## [2026-12-11] implementacion | Tabla de Reportes sin desplazamiento horizontal
+- La tabla se ajusta al ancho: encabezados y textos en varias líneas (`overflow-wrap`), relleno más compacto; fechas, horas, números y etiquetas de estado no se parten.
+- En pantalla se omite la columna «Documento» cuando hay columna de persona (el documento ya aparece bajo el nombre); Excel y PDF la conservan.
+- En pantallas angostas (móvil) se mantiene el desplazamiento como respaldo. Verificado: `tsc -b`, oxlint, Vitest Reportes 6/6; imagen `web` reconstruida. Páginas: [[Reportes]].
+
+## [2026-12-11] implementacion | Reporte de Auditoría legible
+- La columna «Descripción» mostraba el JSON guardado. Ahora `DescripcionAuditoria` (ApiConecsia/Services/Reportes) lo convierte en texto: «Exportó «Historial de visitas» en PDF con 2 registros. Periodo: Todo el historial.»; en modificaciones solo los campos que cambiaron («Nombre: Sede A → Sede B»); otros valores «Campo: valor».
+- Acción y entidad humanizadas («ExportarReporte» → «Exportar reporte»); IP sin prefijo IPv6 (`::ffff:172.18.0.5` → `172.18.0.5`). Aplica igual a tabla, Excel y PDF. La auditoría guardada no cambia; ordenar y filtrar siguen usando los valores originales.
+- Verificado: `DescripcionAuditoriaTests` (15) y `ReportesTests` (8) en verde; imagen `api` de Docker reconstruida. Páginas: [[Reportes]].
+
+## [2026-12-11] implementacion | Rediseño del modal de detalle de alerta
+- `AlertasPage.tsx` (DetalleAlerta) y `notificaciones.css` (`.al-modal`): cabecera con color por prioridad y píldora, motivo destacado, ficha en cuadrícula con iconos, línea de tiempo del seguimiento, pie con iconos. Sin cambios de lógica ni de API.
+- `Dialogo` (administracion/componentes.tsx): props opcionales `className` y `tono`; `eyebrow` acepta contenido (compatible con los usos existentes).
+- Verificado: `tsc -b`, oxlint, Vitest notificaciones + administración 19/19; imagen `web` reconstruida. Páginas: [[Alertas y notificaciones]].
+
+## [2026-12-11] consulta | Revisión del PRD y del plan de trabajo: avance y faltantes
+- Contraste de PRD, PLAN-DE-TRABAJO, tablero y código. MVP F0–F4 ≈85 %: hechos RF-12, 13, 14, 16/17, 21, 22, 24; faltan HU-044, HU-046, HU-037/038/039, HU-016/018 y CI en GitHub.
+- Defecto detectado (sin corregir): `DashboardController` filtra `Estado == "Activa"`, inexistente en ADR-029.
+- Páginas: nueva [[Brechas de requisitos frente al PRD 2026-12-11]]; actualizados [[tablero-scrum]] (cabecera corrupta reparada), [[PLAN-DE-TRABAJO]] e [[index]].
+- Pendientes: decisiones D-02, D-04, D-05, D-06, D-19/D-91, D-12/D-30, D-08, D-10. Sin cambios de código.
+
+## [2026-12-11] implementacion | Dashboard completo (RF-23, HU-044)
+- `DashboardController` corregido (`Estado == "Activa"` inexistente ⇒ vigencia calculada) y ampliado: pendientes, rechazadas, por vencer (72 h), sin salida y entradas por franja horaria local; alcance por sede.
+- Verificado: `DashboardTests` 4/4, Vitest dashboard 5/5, `tsc -b`, `oxlint`. Sin recorrido en navegador.
+- Páginas: nueva [[Dashboard]]; D-99 en [[Decisiones pendientes]]; actualizados [[tablero-scrum]], [[Estado de implementación]], [[Brechas de requisitos frente al PRD 2026-12-11]], [[index]].
+
+## [2026-12-11] implementacion | Dashboard: reconstrucción de api y web en Docker (en curso)
+- Se lanzó `docker compose up -d --build api web` para publicar el dashboard ampliado (sin migración). Falta confirmar el resultado y el recorrido en navegador.
+- Sin cambios de contenido en otras páginas de la wiki; [[Dashboard]] sigue indicando «sin recorrido en navegador» hasta verificarlo.

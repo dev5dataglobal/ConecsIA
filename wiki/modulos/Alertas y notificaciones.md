@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1, solicitud del usuario 2026-12-07]
 relacionados: [RF-21, RF-22, CA-09, CA-16, CA-17, ADR-038, HU-040, HU-041, HU-042, HU-043, D-12, D-84, D-85, D-86, D-87, D-88, D-89, D-90, D-91, D-92, D-93]
-actualizado: 2026-12-10
+actualizado: 2026-12-11
 tags: [conecsia, modulo, alertas, notificaciones, correo]
 ---
 
@@ -48,6 +48,9 @@ Un único **Guardar**: si el texto de la plantilla cambió, crea o versiona la p
 
 > [!todo] Pendiente D-94
 > La solicitud menciona «registrar una nueva notificación» y configurar nombre, descripción y categoría. Hoy el catálogo es global y cada situación la emite el código; ver [[Decisiones pendientes]] D-94. Se muestran como datos de solo lectura.
+
+## Detalle de alerta (modal, rediseño 2026-12-11)
+Según maqueta del usuario: icono de cabecera con el color de la prioridad (Alta ámbar, Crítica rojo, Baja gris), «Alerta #n · categoría» en píldora, título grande; descripción con la frase final «Etiqueta: valor» (p. ej. «Motivo del cierre: …») como etiqueta destacada; ficha en cuadrícula con iconos (estado, prioridad, generada, sede y área en dos líneas, registro relacionado, originado por); botón «Abrir el registro para gestionarlo»; seguimiento como línea de tiempo con el actor en etiqueta; pie con «Cerrar ventana» a la izquierda y las acciones con icono a la derecha. Solo cambia la presentación: las transiciones y permisos siguen en el servidor. `Dialogo` admite ahora `className`, `tono` y un `eyebrow` con contenido.
 
 ## Modelo de datos (migración `AlertasNotificacionesCentralizadas`)
 | Tabla | Rol |

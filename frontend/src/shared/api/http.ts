@@ -69,6 +69,22 @@ export async function apiBlob(path: string): Promise<Blob> {
   return response.blob()
 }
 
+/**
+ * Descarga un archivo generado por el servidor (p. ej. un reporte Excel/PDF). A diferencia de {@link apiBlob}, si falla
+ * conserva el ProblemDetails (título y detalle) para mostrar el motivo, p. ej. «acota el rango de fechas».
+ */
+export async function apiDescarga(path: string): Promise<Blob> {
+  const init: RequestInit = { headers: { Accept: '*/*' } }
+  let response = await enviar(path, init)
+  if (response.status === 401 && leerAccessToken() && (await renovarSesion())) response = await enviar(path, init)
+  if (!response.ok) {
+    const isJson = response.headers.get('Content-Type')?.includes('json') ?? false
+    const body: unknown = isJson ? await response.json().catch(() => undefined) : undefined
+    throw new ApiError(response.status, parseProblemDetails(body, response.status))
+  }
+  return response.blob()
+}
+
 async function enviar(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')

@@ -11,6 +11,7 @@ import './dashboard.css'
 
 const formatoHora = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' })
 const formatoDia = new Intl.DateTimeFormat('es-CO', { weekday: 'short' })
+const formatoVence = new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const formatoFecha = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })
 
 /** Fecha local AAAA-MM-DD, para resaltar el día actual en la gráfica principal. */
@@ -40,6 +41,10 @@ export function DashboardPage() {
 
   const maxVisitas = Math.max(...(datos?.visitasPorDia.map((item) => item.total) ?? [0]), 1)
   const totalDistribucion = datos?.distribucionPorTipo.reduce((total, item) => total + item.total, 0) ?? 0
+  const franjas = datos?.entradasPorHora ?? []
+  const totalFranjas = franjas.reduce((total, f) => total + f.total, 0)
+  const maxFranja = Math.max(...franjas.map((f) => f.total), 1)
+  const horaPico = totalFranjas > 0 ? franjas.reduce((a, b) => (b.total > a.total ? b : a)) : undefined
   const maxTipo = Math.max(...(datos?.distribucionPorTipo.map((item) => item.total) ?? [0]), 1)
 
   return (
@@ -150,6 +155,36 @@ export function DashboardPage() {
             />
           </section>
 
+          <section className="db-metricas" aria-label="Autorizaciones y seguimiento">
+            <Metrica
+              etiqueta="Autorizaciones pendientes"
+              valor={datos.resumen.autorizacionesPendientes}
+              nota="Esperan una decisión"
+              icono="autorizaciones"
+              estado={datos.resumen.autorizacionesPendientes ? 'atencion' : undefined}
+            />
+            <Metrica
+              etiqueta="Autorizaciones rechazadas"
+              valor={datos.resumen.autorizacionesRechazadas}
+              nota={periodo === 'hoy' ? 'Rechazadas hoy' : 'Rechazadas en 7 días'}
+              icono="cerrar"
+            />
+            <Metrica
+              etiqueta="Por vencer"
+              valor={datos.resumen.autorizacionesPorVencer}
+              nota={`Terminan en las próximas ${datos.ventanaPorVencerHoras} h`}
+              icono="reloj"
+              estado={datos.resumen.autorizacionesPorVencer ? 'atencion' : undefined}
+            />
+            <Metrica
+              etiqueta="Sin salida registrada"
+              valor={datos.resumen.personasSinSalida}
+              nota={datos.resumen.personasSinSalida ? 'Pasó su horario autorizado' : 'Ninguna fuera de horario'}
+              icono="salida"
+              estado={datos.resumen.personasSinSalida ? 'alerta' : undefined}
+            />
+          </section>
+
           <section className="db-rejilla">
             <article className="db-tarjeta db-principal">
               <Encabezado titulo={`Visitas de ${textoPeriodo}`} subtitulo="Registros confirmados por día" />
@@ -191,6 +226,73 @@ export function DashboardPage() {
                     ))}
                   </ul>
                 </>
+              )}
+            </article>
+
+            <article className="db-tarjeta db-franjas-tarjeta">
+              <Encabezado
+                titulo="Entradas por franja horaria"
+                subtitulo={horaPico ? `Hora local de cada sede · mayor afluencia ${String(horaPico.hora).padStart(2, '0')}:00` : 'Hora local de cada sede'}
+              />
+              {totalFranjas === 0 ? (
+                <Vacio texto="No hay entradas en este periodo" />
+              ) : (
+                <div className="db-franjas" role="img" aria-label={`Entradas por hora: ${franjas.filter((f) => f.total > 0).map((f) => `${f.hora}:00 ${f.total}`).join(', ')}`}>
+                  {franjas.map((franja) => (
+                    <div className="db-franja" key={franja.hora} data-pico={franja === horaPico || undefined} title={`${String(franja.hora).padStart(2, '0')}:00 — ${franja.total}`}>
+                      <div className="db-franja-pista">
+                        <i style={{ '--alto': `${franja.total ? Math.max((franja.total / maxFranja) * 100, 4) : 0}%` } as CSSProperties} />
+                      </div>
+                      <small>{franja.hora % 3 === 0 ? String(franja.hora).padStart(2, '0') : ''}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="db-tarjeta">
+              <Encabezado
+                titulo="Por vencer"
+                subtitulo={`Autorizaciones que terminan en ${datos.ventanaPorVencerHoras} h`}
+                insignia={datos.resumen.autorizacionesPorVencer}
+              />
+              {datos.porVencer.length === 0 ? (
+                <Vacio texto="Ninguna autorización por vencer" />
+              ) : (
+                <ul className="db-lista">
+                  {datos.porVencer.map((item) => (
+                    <li key={item.idAutorizacion}>
+                      <div>
+                        <strong>{item.persona}</strong>
+                        <span>{item.sede} · {item.modalidad}</span>
+                      </div>
+                      <time className="ui-sello" dateTime={item.venceLocal}>{formatoVence.format(new Date(item.venceLocal)).replace('.', '')}</time>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+
+            <article className="db-tarjeta">
+              <Encabezado
+                titulo="Sin salida registrada"
+                subtitulo="Siguen dentro pasado su horario autorizado"
+                insignia={datos.resumen.personasSinSalida}
+              />
+              {datos.sinSalida.length === 0 ? (
+                <Vacio texto="Nadie fuera de horario" />
+              ) : (
+                <ul className="db-lista">
+                  {datos.sinSalida.map((item) => (
+                    <li key={item.idPermanencia}>
+                      <div>
+                        <strong>{item.persona}</strong>
+                        <span>{item.sede}</span>
+                      </div>
+                      <time className="ui-sello" dateTime={item.entradaEn}>{formatoVence.format(new Date(item.entradaEn)).replace('.', '')}</time>
+                    </li>
+                  ))}
+                </ul>
               )}
             </article>
 
@@ -282,7 +384,7 @@ function iniciales(nombre: string) {
     .join('')
 }
 
-function Metrica({ etiqueta, valor, nota, icono, estado }: { etiqueta: string; valor: number; nota: string; icono: NombreIcono; estado?: 'dentro' | 'alerta' }) {
+function Metrica({ etiqueta, valor, nota, icono, estado }: { etiqueta: string; valor: number; nota: string; icono: NombreIcono; estado?: 'dentro' | 'alerta' | 'atencion' }) {
   return (
     <article className="db-metrica" data-estado={estado}>
       <span className="db-metrica-tile" aria-hidden="true"><Icono nombre={icono} /></span>

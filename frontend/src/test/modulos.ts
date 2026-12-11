@@ -10,6 +10,7 @@ const CATALOGO: Record<string, Omit<AppModulo, 'idAppModulo' | 'codigo'>> = {
   vehiculos: { nombre: 'Vehículos', descripcion: null, ruta: '/vehiculos', icono: 'vehiculos', orden: 60, activo: true },
   dispositivos: { nombre: 'Dispositivos', descripcion: null, ruta: '/dispositivos', icono: 'dispositivos', orden: 70, activo: true },
   alertas: { nombre: 'Alertas', descripcion: null, ruta: null, icono: 'alertas', orden: 80, activo: true },
+  reportes: { nombre: 'Reportes', descripcion: null, ruta: '/reportes', icono: 'reportes', orden: 105, activo: true },
   sedes: { nombre: 'Sedes y áreas', descripcion: null, ruta: '/administracion/sedes', icono: 'sede', orden: 90, activo: true },
   usuarios: { nombre: 'Usuarios', descripcion: null, ruta: '/administracion/usuarios', icono: 'personas', orden: 120, activo: true },
   perfiles: { nombre: 'Perfiles', descripcion: null, ruta: '/administracion/perfiles', icono: 'autorizaciones', orden: 121, activo: true },

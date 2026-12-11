@@ -68,6 +68,9 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IModuloAccesoService, ModuloAccesoService>();
         services.AddScoped<ModuloPermisoService>();
         services.AddScoped<AlmacenamientoArchivos>();
+        // Reportes de Gestión (RF-24): consultas en el servidor y generación Excel/PDF (ADR-039).
+        services.AddScoped<IReportesService, ApiConecsia.Services.Reportes.ReportesService>();
+        services.AddSingleton<IExportadorReportes, ConecsIA.Infrastructure.Reportes.ExportadorReportes>();
         services.AddSingleton<IAuthorizationPolicyProvider, ModuloPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, ModuloAuthorizationHandler>();
 

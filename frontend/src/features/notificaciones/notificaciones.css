@@ -217,3 +217,65 @@ div.nc-errores ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .nc-tabla .nc-destinatarios .ad-chip { white-space: normal; line-height: 1.35; }
 .nc-configurar svg { font-size: 1rem; }
 .nc-intro.ad-info { max-width: none; }
+
+/* ---------- Detalle de alerta (modal) ---------- */
+.al-modal header { align-items: flex-start; }
+.al-modal .ad-modal-icono { width: 3.25rem; height: 3.25rem; border: 1px solid var(--ui-violeta-borde); font-size: 1.5rem; }
+.al-modal[data-tono='Alta'] .ad-modal-icono { border-color: rgb(194 122 5 / 0.3); background: var(--ui-aviso-tenue); color: var(--ui-aviso-texto); }
+.al-modal[data-tono='Critica'] .ad-modal-icono { border-color: rgb(200 40 40 / 0.25); background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); }
+.al-modal[data-tono='Baja'] .ad-modal-icono { border-color: var(--ui-linea); background: var(--ui-superficie-3); color: var(--ui-texto-3); }
+.al-modal h2 { margin-top: 0.375rem; font-size: 1.5rem; }
+.al-eyebrow {
+  display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.1875rem 0.625rem; border-radius: 999px;
+  background: var(--ui-superficie-3); color: var(--ui-texto-2); font-weight: 500;
+}
+.al-eyebrow svg { font-size: 0.875rem; }
+.al-modal .al-detalle { gap: 1.25rem; }
+.al-descripcion { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.625rem; margin: 0; color: var(--ui-texto); font-size: 0.9375rem; line-height: 1.5; }
+.al-motivo { padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--ui-aviso-tenue); color: var(--ui-aviso-texto); font-size: 0.8125rem; font-weight: 500; }
+
+.al-modal .al-datos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1px; overflow: hidden;
+  border: 1px solid var(--ui-linea); border-radius: var(--ui-radio); background: var(--ui-linea);
+}
+.al-modal .al-datos > div { align-content: start; gap: 0.375rem; padding: 0.875rem 1rem; background: var(--ui-superficie-2); }
+.al-modal .al-datos > .al-dato-ancho { grid-column: span 2; }
+.al-modal .al-datos dt { color: var(--ui-texto-3); font-size: 0.8125rem; }
+.al-modal .al-datos dd { font-size: 0.875rem; }
+.al-dato-icono { display: flex; align-items: flex-start; gap: 0.375rem; }
+.al-dato-icono > svg { flex: none; margin-top: 0.125rem; color: var(--ui-texto-3); font-size: 1rem; }
+.al-dato-icono > span { display: grid; }
+.al-dato-icono small { color: var(--ui-texto-3); font-size: 0.8125rem; }
+.al-prioridad {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 999px;
+  background: var(--ui-violeta-tenue); color: var(--ui-violeta-tinta); font-size: 0.75rem; font-weight: 500;
+}
+.al-prioridad[data-prioridad='Alta'] { background: var(--ui-aviso-tenue); color: var(--ui-aviso-texto); }
+.al-prioridad[data-prioridad='Critica'] { background: var(--ui-rojo-tenue); color: var(--ui-rojo-texto); }
+.al-prioridad[data-prioridad='Baja'] { background: var(--ui-neutro-tenue); color: var(--ui-texto-3); }
+.al-prioridad svg { font-size: 0.875rem; }
+.al-enlace { margin: 0; }
+.al-enlace .ad-boton-sec { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+.al-modal .al-seccion h3 { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.9375rem; }
+.al-modal .al-seccion h3 svg { color: var(--ui-texto-3); }
+.al-modal .al-linea { gap: 0; }
+.al-modal .al-linea li { position: relative; gap: 0.25rem; padding: 0 0 1rem 1.5rem; border-left: 0; }
+.al-modal .al-linea li::before { content: ''; position: absolute; top: 0.375rem; left: 0.25rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ui-violeta-claro); box-shadow: 0 0 0 3px var(--ui-violeta-tenue); }
+.al-modal .al-linea li::after { content: ''; position: absolute; top: 1.125rem; bottom: 0.125rem; left: calc(0.5rem - 1px); width: 2px; background: var(--ui-linea); }
+.al-modal .al-linea li:last-child { padding-bottom: 0; }
+.al-modal .al-linea li:last-child::after { display: none; }
+.al-linea-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: var(--ui-texto); font-size: 0.875rem; font-weight: 500; }
+.al-actor {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.0625rem 0.5rem; border-radius: 999px;
+  background: var(--ui-superficie-3); color: var(--ui-texto-2); font-size: 0.75rem; font-weight: 400;
+}
+.al-actor svg { font-size: 0.8125rem; }
+.al-modal .al-linea small { font-size: 0.8125rem; }
+
+.al-modal footer .ad-boton, .al-modal footer .ad-boton-sec { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.al-modal footer .al-pie-izq { margin-right: auto; }
+@media (max-width: 640px) {
+  .al-modal .al-datos > .al-dato-ancho { grid-column: auto; }
+  .al-modal footer .al-pie-izq { margin-right: 0; }
+}

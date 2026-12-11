@@ -93,6 +93,12 @@ Una historia está **Terminada** solo cuando:
 | 2026-10-17 | Fundaciones técnicas | HU-001 a HU-004 | En revisión | [[Plataforma base]] |
 | 2026-10-17 | **Primera vertical funcional: sedes** | HU-013 + base de HU-005, HU-007, HU-008 | HU-013 en revisión; HU-005/007/008 en curso | [[Sedes]], [[Estado de implementación]] |
 | 2026-10-26 | Foto de personas, dispositivos y autorizaciones de objetos (adelanto de F5) | HU-020 (foto), HU-047, HU-049 | En revisión; modelo por validar (D-31) | [[Autorizaciones de vehículos y dispositivos]], [[Personas]] |
+| 2026-11-03..11 | Registro de acceso unificado, portería de vehículos y dispositivos, responsables por destino | HU-014, HU-023..027 (parcial), HU-048, HU-050 | En revisión | [[ADR-029 Registro de acceso unificado]], [[ADR-030 Movimientos de vehículos y dispositivos]] |
+| 2026-11-25..12-07 | Correo con QR y carnet, invitaciones, vehículos/dispositivos | HU-029, HU-030/031 (parcial), HU-047, HU-049 | Implementado; falta recorrido manual | [[ADR-031 Correo de acceso con QR firmado y outbox]], [[ADR-037 Preautorizaciones e invitaciones]] |
+| 2026-12-07..11 | Alertas, correo y reportes (cierre parcial de F4) | HU-040..043, HU-045 | Implementado; falta revisión del PO | [[ADR-038 Motor centralizado de alertas y notificaciones]], [[ADR-039 Reportes de Gestión generados en el servidor]] |
+
+> [!note] Revisión 2026-12-11
+> El MVP (F0–F4) está ≈85 % construido. Faltan HU-044 (dashboard completo), HU-046 (consulta de auditoría), HU-037/038/039, HU-016/018 y el CI en GitHub. Detalle en [[Brechas de requisitos frente al PRD 2026-12-11]].
 
 > [!note] Desviación del plan
 > La primera vertical adelanta HU-013 (S3) antes de cerrar S2. Para no esperar a D-03 se usó autenticación provisional ([[ADR-022 Autenticación de desarrollo provisional]], Propuesta) y semillas en lugar de HU-009/HU-016. La DoR no se cumplía formalmente (D-03 abierta, ADR-008 en Propuesta): la parte bloqueada quedó aislada en el esquema de autenticación y en la regla de cambio de zona horaria (D-06).

@@ -25,7 +25,7 @@ Ofrecer un dashboard operativo que respete sedes y permisos y reportes Excel/PDF
 | ID | Historia | Tamaño | Estado | Bloqueada por |
 |---|---|---|---|---|
 | HU-044 | Dashboard operativo | M | Lista para refinar | D-12 (próximo vencimiento, parcial) |
-| HU-045 | Reportes Excel y PDF del núcleo | L | Lista para refinar | D-13, D-15 (parcial) |
+| HU-045 | Reportes Excel y PDF del núcleo | L | **Implementado 2026-12-11** ([[Reportes]]) | D-95..D-98 por revisar |
 
 ---
 
@@ -87,6 +87,9 @@ Cumple la [[PLAN-DE-TRABAJO#Definition of Done general|DoD general]] y además:
 ---
 
 ## HU-045 Reportes Excel y PDF del núcleo
+
+> [!note] Implementado 2026-12-11 — [[ADR-039 Reportes de Gestión generados en el servidor]] · [[Reportes]]
+> Diez reportes (incluye movimientos vehiculares, pedidos en la solicitud del 2026-12-11) con generación **síncrona** en servidor y límites (D-96), no con trabajo en segundo plano ni archivo guardado: los endpoints `exportaciones/{id}` propuestos abajo no se construyeron. Exportación auditada; aislamiento por organización y sedes verificado con pruebas.
 
 **Como** administrador o auditor **quiero** exportar reportes en Excel y PDF con filtros **para** analizar y archivar la operación.
 

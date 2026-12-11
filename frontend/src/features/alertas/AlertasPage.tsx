@@ -182,34 +182,54 @@ function DetalleAlerta({ id, onClose, onCambio }: { id: number; onClose: () => v
 
   const d = detalle.data
   const a = d?.alerta
+  const texto = a ? separarMotivo(a.descripcion) : null
+  const [sede, area] = (a?.sede ?? '').split(' · ')
   return (
-    <Dialogo titulo={a?.evento ?? 'Alerta'} eyebrow={a ? `Alerta #${a.idAlerta} · ${a.categoria}` : 'Alerta'} icono="alertas" ancho="amplio" onClose={onClose} onSubmit={enviar}
+    <Dialogo titulo={a?.evento ?? 'Alerta'} className="al-modal" tono={a?.prioridad}
+      eyebrow={<span className="al-eyebrow"><Icono nombre="autorizaciones" />{a ? `Alerta #${a.idAlerta} · ${a.categoria}` : 'Alerta'}</span>}
+      icono="alertas" ancho="amplio" onClose={onClose} onSubmit={enviar}
       pie={accion ? (
         <>
-          <button type="button" className="ad-boton-sec" onClick={() => setAccion(null)}>Cancelar</button>
-          <button type="submit" className="ad-boton" disabled={transicion.isPending}>{transicion.isPending ? 'Guardando…' : accion === 'cerrar' ? 'Cerrar alerta' : 'Marcar como revisada'}</button>
+          <button type="button" className="ad-boton-sec al-pie-izq" onClick={() => setAccion(null)}>Cancelar</button>
+          <button type="submit" className="ad-boton" disabled={transicion.isPending}>
+            <Icono nombre={accion === 'cerrar' ? 'vacio' : 'check'} />
+            {transicion.isPending ? 'Guardando…' : accion === 'cerrar' ? 'Cerrar alerta' : 'Marcar como revisada'}
+          </button>
         </>
       ) : (
         <>
-          <button type="button" className="ad-boton-sec" onClick={onClose}>Cerrar ventana</button>
-          {a?.puedeGestionar && a.estado === 'Nueva' && <button type="button" className="ad-boton-sec" onClick={() => setAccion('revisar')}>Marcar como revisada</button>}
-          {a?.puedeGestionar && <button type="button" className="ad-boton" onClick={() => setAccion('cerrar')}>Cerrar alerta</button>}
+          <button type="button" className="ad-boton-sec al-pie-izq" onClick={onClose}>Cerrar ventana</button>
+          {a?.puedeGestionar && a.estado === 'Nueva' && (
+            <button type="button" className="ad-boton-sec" onClick={() => setAccion('revisar')}><Icono nombre="check" /> Marcar como revisada</button>
+          )}
+          {a?.puedeGestionar && <button type="button" className="ad-boton" onClick={() => setAccion('cerrar')}><Icono nombre="vacio" /> Cerrar alerta</button>}
         </>
       )}>
       <EstadoConsulta loading={detalle.isLoading} error={detalle.error} empty={false} vacio="" />
-      {d && a && (
+      {d && a && texto && (
         <div className="al-detalle">
-          <p>{a.descripcion}</p>
+          <p className="al-descripcion">
+            {texto.principal}
+            {texto.motivo && <span className="al-motivo">{texto.motivo}</span>}
+          </p>
           <dl className="al-datos">
             <div><dt>Estado</dt><dd><span className="ad-estatus" data-tono={TONO_ESTADO_ALERTA[a.estado]}>{a.estado}</span></dd></div>
-            <div><dt>Prioridad</dt><dd>{TEXTO_PRIORIDAD[a.prioridad]}</dd></div>
-            <div><dt>Generada</dt><dd>{fechaHora(a.generadaEn)}</dd></div>
-            {a.sede && <div><dt>Sede</dt><dd>{a.sede}</dd></div>}
-            {d.estadoRegistro && <div><dt>Registro relacionado</dt><dd>{d.estadoRegistro}</dd></div>}
-            {d.evento && <div><dt>Originado por</dt><dd>{d.evento.actor ?? 'Sistema'}</dd></div>}
+            <div>
+              <dt>Prioridad</dt>
+              <dd><span className="al-prioridad" data-prioridad={a.prioridad}>{(a.prioridad === 'Alta' || a.prioridad === 'Critica') && <Icono nombre="alertas" />}{TEXTO_PRIORIDAD[a.prioridad]}</span></dd>
+            </div>
+            <div><dt>Generada</dt><dd className="al-dato-icono"><Icono nombre="reloj" />{fechaHora(a.generadaEn)}</dd></div>
+            {a.sede && (
+              <div>
+                <dt>Sede</dt>
+                <dd className="al-dato-icono"><Icono nombre="ubicacion" /><span>{sede}{area && <small>{area}</small>}</span></dd>
+              </div>
+            )}
+            {d.estadoRegistro && <div><dt>Registro relacionado</dt><dd className="al-dato-icono"><Icono nombre="documento" />{d.estadoRegistro}</dd></div>}
+            {d.evento && <div className="al-dato-ancho"><dt>Originado por</dt><dd className="al-dato-icono"><Icono nombre="perfil" />{d.evento.actor ?? 'Sistema'}</dd></div>}
           </dl>
           {a.enlace && (
-            <p><Link className="ad-boton-sec" to={a.enlace} onClick={onClose}>Abrir el registro para gestionarlo <Icono nombre="derecha" /></Link></p>
+            <p className="al-enlace"><Link className="ad-boton-sec" to={a.enlace} onClick={onClose}>Abrir el registro para gestionarlo <Icono nombre="derecha" /></Link></p>
           )}
           {accion && (
             <Campo etiqueta={accion === 'cerrar' ? 'Resultado de la atención' : 'Observación (opcional)'} error={errorObs} ancho="completo">
@@ -219,11 +239,14 @@ function DetalleAlerta({ id, onClose, onCambio }: { id: number; onClose: () => v
           {accion === 'cerrar' && <p className="ad-ayuda">Cerrar la alerta deja constancia de su atención; no aprueba, rechaza ni cierra la solicitud o permanencia relacionada.</p>}
           {transicion.error && <p className="ad-mensaje" role="alert">{mensajeError(transicion.error, 'No se pudo cambiar el estado de la alerta.')}</p>}
           <section className="al-seccion">
-            <h3>Seguimiento</h3>
+            <h3><Icono nombre="actualizar" /> Seguimiento</h3>
             <ol className="al-linea">
               {d.seguimiento.map((t, i) => (
                 <li key={i}>
-                  <span>{t.estadoAnterior ? `${t.estadoAnterior} → ${t.estadoNuevo}` : t.estadoNuevo} · {t.actor}</span>
+                  <span className="al-linea-titulo">
+                    {t.estadoAnterior ? `${t.estadoAnterior} → ${t.estadoNuevo}` : t.estadoNuevo}
+                    <span className="al-actor"><Icono nombre={t.actor === 'Sistema' ? 'administracion' : 'perfil'} />{t.actor}</span>
+                  </span>
                   <small>{fechaHora(t.ocurridoEn)}{t.observacion ? ` · ${t.observacion}` : ''}</small>
                 </li>
               ))}
@@ -231,11 +254,11 @@ function DetalleAlerta({ id, onClose, onCambio }: { id: number; onClose: () => v
           </section>
           {d.destinatarios.length > 0 && (
             <section className="al-seccion">
-              <h3>Destinatarios ({d.destinatarios.length})</h3>
+              <h3><Icono nombre="personas" /> Destinatarios ({d.destinatarios.length})</h3>
               <ul className="al-linea">
                 {d.destinatarios.map((x) => (
                   <li key={`${x.idUsuario}-${x.secuencia}`}>
-                    <span>{x.usuario}{x.secuencia > 0 ? ` · recordatorio ${x.secuencia}` : ''}</span>
+                    <span className="al-linea-titulo">{x.usuario}{x.secuencia > 0 ? ` · recordatorio ${x.secuencia}` : ''}</span>
                     <small>Notificado {fechaHora(x.notificadoEn)} · {x.leidaEn ? `leída ${fechaHora(x.leidaEn)}` : 'sin leer'}</small>
                   </li>
                 ))}
@@ -244,11 +267,11 @@ function DetalleAlerta({ id, onClose, onCambio }: { id: number; onClose: () => v
           )}
           {d.correos.length > 0 && (
             <section className="al-seccion">
-              <h3>Correos</h3>
+              <h3><Icono nombre="correo" /> Correos</h3>
               <ul className="al-linea">
                 {d.correos.map((c) => (
                   <li key={c.idEnvio}>
-                    <span>{c.destino} · <span className="ad-estatus" data-tono={TONO_ESTADO_ENVIO[c.estado]}>{TEXTO_ESTADO_ENVIO[c.estado]}</span></span>
+                    <span className="al-linea-titulo">{c.destino} <span className="ad-estatus" data-tono={TONO_ESTADO_ENVIO[c.estado]}>{TEXTO_ESTADO_ENVIO[c.estado]}</span></span>
                     <small>{c.intentos} intento(s){c.enviadoEn ? ` · enviado ${fechaHora(c.enviadoEn)}` : ''}{c.ultimoError ? ` · ${c.ultimoError}` : ''}</small>
                   </li>
                 ))}
@@ -259,4 +282,10 @@ function DetalleAlerta({ id, onClose, onCambio }: { id: number; onClose: () => v
       )}
     </Dialogo>
   )
+}
+
+/** Separa una frase final «Etiqueta: valor» (p. ej. «Motivo del cierre: Prueba») para mostrarla como etiqueta destacada. */
+function separarMotivo(descripcion: string): { principal: string; motivo: string | null } {
+  const m = /^(.*?[.!?])\s+([A-ZÁÉÍÓÚÑ][^.:]{2,40}:\s*.+?)\.?$/u.exec(descripcion.trim())
+  return m ? { principal: m[1]!, motivo: m[2]! } : { principal: descripcion, motivo: null }
 }

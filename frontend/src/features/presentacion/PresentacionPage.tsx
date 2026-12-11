@@ -50,10 +50,6 @@ function Encabezado({ onContacto }: { onContacto: () => void }) {
           </span>
           <span className="lp-marca-texto">
             <strong>ConecsIA</strong>
-            <small>
-              <i aria-hidden="true" />
-              Desarrollado por <b>Dataglobal</b>
-            </small>
           </span>
         </a>
 
@@ -136,7 +132,7 @@ function Apertura({ onAdquirir }: { onAdquirir: () => void }) {
           </h1>
           <p className="lp-sub">
             Visitantes, contratistas y proveedores autorizados antes de llegar. Una plataforma
-            diseñada para fluir sin fricción en todas tus sedes.
+            diseñada para operar en todas tus sedes.
           </p>
           <div className="lp-apertura-acciones">
             <button
@@ -211,10 +207,9 @@ function ParaQuien() {
     <section id="para-quien" className="lp-para-quien" aria-labelledby="lp-pq-titulo">
       <div className="lp-contenedor lp-halo" data-revelar>
         <p className="lp-pildora">Para quién</p>
-        <h2 id="lp-pq-titulo">Una base común, configurable para cada organización</h2>
+        <h2 id="lp-pq-titulo">Una solución que se adapta a cada organización</h2>
         <p className="lp-intro">
-          La terminología, los catálogos y las políticas se ajustan al funcionamiento de cada
-          entidad. Los ejemplos son ilustrativos.
+          Un software que se ajusta al funcionamiento de cada entidad.
         </p>
       </div>
       <div data-revelar>

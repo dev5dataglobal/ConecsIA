@@ -1,9 +1,28 @@
 ---
 tipo: implementacion
 estado: implementado
-actualizado: 2026-12-10
+actualizado: 2026-12-11
 tags: [conecsia]
 ---
+
+## Dashboard completo (RF-23, HU-044) — 2026-12-11
+
+> [!note] Implementado — [[Dashboard]]
+
+- Rama `feature/alertas-notificaciones`, **sin commit**. Corrige «Autorizaciones activas» (filtraba el estado inexistente `Activa`) y agrega pendientes, rechazadas, por vencer (72 h), sin salida y entradas por franja horaria, con alcance por sede.
+- Backend: `DashboardController` reescrito, `Services/ReglasDashboard.cs` (nuevo), `DashboardDto.cs`. Frontend: `features/dashboard/` (sección «Autorizaciones y seguimiento», franjas, listas). Sin migración.
+- Verificado: `DashboardTests` 4/4 (PostgreSQL real); Vitest dashboard 5/5; `tsc -b`, `oxlint`. **Sin recorrido en navegador; contenedores `api`/`web` sin reconstruir.** Pendiente D-99.
+
+## Gestión → Reportes (RF-24, HU-045) — 2026-12-11
+
+> [!note] Implementado — [[ADR-039 Reportes de Gestión generados en el servidor]] · [[Reportes]]
+
+- **Backend:** `Application/Reportes/CatalogoReportes.cs` (10 definiciones, módulo fuente y filtros), `Application/DTOs/ReportesDto.cs`, `Application/Interfaces/IReportesService.cs` (servicio, exportador y excepciones de límite/filtro); `ApiConecsia/Services/Reportes/ReportesService*.cs` (consultas EF Core sobre `visita`, `permanencia`, `movimiento_acceso`, `autorizacion`, `movimiento_objeto`, `vehiculo`, `auditoria`, sin SQL en controladores; orden por lista blanca; vencimiento con la regla de `ReglasAutorizacion` por zona horaria de sede); `Infrastructure/Reportes/ExportadorReportes*.cs` (ClosedXML 0.105, PDFsharp-MigraDoc **[6.2.4]**, SkiaSharp 4.159; fuente Inter embebida); `ReportesController` (`/api/reportes`, `/{codigo}`, `/{codigo}/filtros`, `/{codigo}/excel`, `/{codigo}/pdf`); `appsettings.json` → `Reportes:MaximoFilasExcel/Pdf`; código de módulo `CodigosModulo.Reportes`.
+- **Migración:** `20261211133847_ModuloReportes` (sin cambios de esquema): alta de `app_modulos.reportes` y Reportes·Consultar para roles con Organizaciones·Editar o Auditoría·Consultar. Respaldo previo: `backups/conecsia-antes-modulo-reportes-20261211.dump`. **Aplicada a `conecsia` de Docker (5433) el 2026-12-11** (respaldo `backups/conecsia-antes-modulo-reportes-20261211b.dump`; imágenes `api` y `web` reconstruidas). Verificado: fila `app_modulos` reportes y Consultar para el rol 1 de la organización 1.
+- **Frontend:** `features/reportes/` (`ReportesPage.tsx` catálogo + `ReporteVista`, `componentes.tsx` panel de filtros, tabla, gráfico y exportación, `formato.ts`, `apiReportes.ts`, `reportes.css`); rutas `/reportes` y `/reportes/:codigo` con `RutaModulo`; ítem en el grupo Gestión; `apiDescarga` en `shared/api/http.ts` (descarga con ProblemDetails).
+- **Pruebas:** `ReportesTests` (8, PostgreSQL real: catálogo y permisos, cálculos de los reportes contra los registros creados por la API, paginación/orden, vencidas vs `ReglasAutorizacion.Vencio`, días locales de sede, alcance por sede, aislamiento entre organizaciones, vehículos vs `movimiento_objeto`, auditoría, Excel/PDF con logo WebP, encabezado, filtros, filas = consulta, auditoría de exportación, 1 200 filas y límite 422) — **8/8**. `ExportadorReportesTests` (4) — **4/4**. Vitest `ReportesPage.test.tsx` — **6/6**; `tsc -b` limpio; build de Vite correcto.
+- **Hallazgos:** PDFsharp 6.5.0 cambió a AGPL-3.0 (fijado 6.2.4 MIT); ImageSharp 2.1.11 con CVE (descartado); Npgsql no traduce la conversión de zona horaria sobre parámetros (el «hoy local» de las vencidas se calcula por zona y se compara en SQL).
+- **Limitaciones:** sin generación en segundo plano (D-96); auditoría sin dato de sede (D-95); equivalencias de columnas sin fuente (D-98).
 
 ## Alertas y notificaciones: categoría paginada y plantilla dentro de cada notificación — 2026-12-10
 - Rama `feature/alertas-notificaciones`, **sin commit**. Detalle en [[Alertas y notificaciones]] («Experiencia de configuración»). Pendiente D-94.

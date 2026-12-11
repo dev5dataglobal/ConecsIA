@@ -3,7 +3,7 @@ tipo: modulo
 estado: implementado
 fuentes: [PRD v0.1]
 relacionados: [D-47, ADR-015]
-actualizado: 2026-12-10
+actualizado: 2026-12-11
 tags: [conecsia, frontend, landing]
 ---
 
@@ -203,3 +203,7 @@ Fuente: diseño HTML entregado por el usuario el 2026-12-10 (no se copió a `fue
 - Formulario: **fondo blanco conservado**, borde y halo violeta, selector con flecha propia, botón violeta. Placeholders neutros (sin datos ficticios). Lógica, validación, endpoint `POST /api/publico/contactos` y estados (enviando, éxito solo con 202, errores 400/429/red) **sin cambios**.
 - Pie: `Marca` con «IA» en violeta (prop `iaResaltada`), descripción, enlaces de sección, separador e «Iniciar sesión» en violeta; línea legal «© año ConecsIA | Elaborado por DataGlobal» (DataGlobal en cian, sin logo).
 - El usuario retiró la nota «vistas ilustrativas» de Servicios; la prueba ahora verifica el sello «Ejemplo ilustrativo».
+
+## Ajustes de textos del usuario — 2026-12-11
+- **Implementado (cambio del usuario, incluido en la entrega de Reportes):** el encabezado muestra solo «ConecsIA» (se quitó «Desarrollado por Dataglobal»; el crédito sigue en el pie); subtítulo de la apertura: «…Una plataforma diseñada para operar en todas tus sedes.»; sección «Para quién»: título «Una solución que se adapta a cada organización» e introducción «Un software que se ajusta al funcionamiento de cada entidad.» (se retiró la aclaración «Los ejemplos son ilustrativos»).
+- Verificado: vitest presentación 9/9, `tsc -b` limpio. Quedan sin uso los estilos `.lp-marca-texto small` en `presentacion.css`.

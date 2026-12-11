@@ -17,6 +17,9 @@ tags: [conecsia, adr, backend]
 > [!warning] Contradicción (2026-12-02)
 > [[ADR-034 Reporte PDF del historial de accesos]] (Implementado, solicitud del usuario) compone el PDF del historial **en el navegador** con datos filtrados, limitados (5 000 filas) y auditados por el servidor; esta propuesta descartaba la generación en el navegador. Ambas versiones se conservan hasta decidir ADR-016.
 
+> [!note] Concreción parcial (2026-12-11)
+> [[ADR-039 Reportes de Gestión generados en el servidor]] implementa la generación **síncrona en el servidor** de los reportes de RF-24 con límites configurables (D-96), auditoría de cada exportación y librerías con licencia verificada (ClosedXML MIT, PDFsharp/MigraDoc 6.2.4 MIT). Siguen en Propuesta: trabajos en segundo plano, archivo privado guardado y descarga posterior.
+
 ## Contexto
 Los reportes deben respetar filtros, zona horaria, permisos y aislamiento; los resultados extensos requieren procesamiento en segundo plano.
 
